@@ -1,0 +1,3 @@
+-- Run once per developer:
+--   psql -U postgres -d metalframe -f database/schema.sql
+-- Add tables here, or as numbered files in database/migrations/
