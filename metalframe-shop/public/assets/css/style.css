@@ -1,0 +1,155 @@
+/* COLORS*/
+:root {
+  --ink: #191a17;
+  --paper: #f5f3ed;
+  --gold: #e5c65b;
+  --dark-gold: #756017;
+  --gold-soft: #f4e7af;
+  --light-gray: #c6cabe;
+}
+
+
+/* BASE - body and fonts*/
+body {
+  font-family: "Inter", sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.font-display {
+  font-family: "Space Grotesk", sans-serif;
+}
+
+
+/* HELPERS - background and text colors */
+.bg-ink { background: var(--ink); }
+.bg-paper { background: var(--paper); }
+.bg-gold-soft { background: var(--gold-soft); }
+
+.text-gold { color: var(--gold); }
+.text-dark-gold { color: var(--dark-gold); }
+.text-light-gray { color: var(--light-gray); }
+
+/* small uppercase label above headings */
+.eyebrow {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+
+
+/* NAV - used in shared/nav.php*/
+
+/* nav bar background and spacing */
+.site-nav {
+  background: var(--ink);
+  padding: 20px 0;
+}
+
+/* logo and brand name */
+.site-nav .navbar-brand {
+  color: var(--gold);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.site-nav .navbar-brand:hover {
+  color: var(--gold);
+}
+
+/* menu links */
+.site-nav .nav-link {
+  color: var(--light-gray);
+  font-size: 14px;
+  font-weight: 500;
+  padding: 12px 0;
+}
+
+.site-nav .nav-link:hover {
+  color: #fff;
+}
+
+/* link of the page you are on, with the small gold line under it */
+.site-nav .nav-link.active {
+  color: var(--gold);
+  font-weight: 600;
+}
+
+.site-nav .nav-link.active::after {
+  content: "";
+  display: block;
+  width: 20px;
+  height: 2px;
+  margin-top: 5px;
+  background: var(--gold);
+}
+
+/* hamburger button on mobile */
+.site-nav .navbar-toggler {
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+.site-nav .navbar-toggler:focus {
+  box-shadow: 0 0 0 2px var(--gold);
+}
+
+/* opened menu on mobile */
+@media (max-width: 991.98px) {
+  .site-nav .navbar-collapse {
+    padding-top: 16px;
+  }
+
+  .site-nav .nav-link {
+    padding: 10px 0;
+  }
+}
+
+
+/*  BUTTONS*/
+.btn {
+  font-weight: 600;
+  padding: 12px 24px;
+}
+
+/* gold main button */
+.btn-gold {
+  background: var(--gold);
+  color: var(--ink);
+}
+
+.btn-gold:hover {
+  background: #d8b844;
+  color: var(--ink);
+}
+
+
+/*PRODUCT PAGE - panel and size choice buttons */
+.btn-choice {
+  background: #fff;
+  border: 1px solid #daddd3;
+  padding: 16px;
+}
+
+/* selected choice */
+.btn-check:checked + .btn-choice {
+  background: var(--gold-soft);
+  border-color: var(--dark-gold);
+}
+
+/* sizes that are not available */
+.btn-check:disabled + .btn-choice {
+  background: var(--paper);
+  color: #62665d;
+}
+
+
+/* FOOTER - used in shared/footer.php*/
+footer a {
+  color: var(--light-gray);
+  text-decoration: none;
+}
+
+footer a:hover {
+  color: var(--gold);
+}
