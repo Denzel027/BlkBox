@@ -8,29 +8,26 @@ $links = [
     'about.php'   => 'About',
 ];
 ?>
-<nav class="navbar navbar-expand-lg navbar-dark bg-ink py-3">
+<nav class="site-nav">
   <div class="container">
-
-    <a class="navbar-brand d-flex align-items-center gap-2 text-gold fw-bold" href="index.php">
-    <img src="assets/img/logo.png" alt="" width="40" height="40">
+    <a class="brand" href="index.php">
+      <img src="assets/img/logo.png" alt="" width="40" height="40">
       BLKBOX PRINT
     </a>
-
-    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#menu">
-      <span class="navbar-toggler-icon"></span>
-    </button>
-
-    <div class="collapse navbar-collapse justify-content-end" id="menu">
-      <ul class="navbar-nav gap-lg-4">
-        <?php foreach ($links as $file => $label): ?>
-          <li class="nav-item">
-            <a class="nav-link <?= $page === $file ? 'active' : '' ?>" href="<?= $file ?>">
-              <?= $label ?>
-            </a>
-          </li>
-        <?php endforeach; ?>
-      </ul>
-    </div>
-
+    <ul>
+      <?php foreach ($links as $file => $label): ?>
+        <li><a class="<?= $page === $file ? 'active' : '' ?>" href="<?= $file ?>"><?= $label ?></a></li>
+      <?php endforeach; ?>
+      <li>
+        <a class="cart" href="#" aria-label="Cart">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="8" cy="21" r="1"/>
+            <circle cx="19" cy="21" r="1"/>
+            <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/>
+          </svg>
+        </a>
+      </li>
+      <li><a class="signin" href="signup.php">Sign in</a></li>
+    </ul>
   </div>
 </nav>
