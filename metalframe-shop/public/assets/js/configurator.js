@@ -1,5 +1,3 @@
-// di pa connected CART, Function lang AHHAHAHAA //
-
 (function () {
   function get(id) { return document.getElementById(id); }
   function pick(name) { return document.querySelector('input[name=' + name + ']:checked'); }
@@ -15,6 +13,7 @@
 
 
   function show(url) {
+    get('previewExample').hidden = !!url;
     get('printFrame').innerHTML = url ? '<img src="' + url + '" alt="">' : '';
   }
 
@@ -101,9 +100,9 @@
   };
   canvas.onpointermove = function (e) {
     if (!last) return;
-    var ratio = W / canvas.clientWidth;
-    x += (e.clientX - last.clientX) * ratio;
-    y += (e.clientY - last.clientY) * ratio;
+    if (!img.width) return;
+    x += (e.clientX - last.clientX) * W / canvas.clientWidth;
+    y += (e.clientY - last.clientY) * H / canvas.clientHeight;
     last = e;
     draw();
   };
@@ -138,5 +137,6 @@
     get('cartNote').textContent = 'Order clicked. Checkout is not connected yet.';
   };
 
+  window.addEventListener('resize', update);
   update();
 })();

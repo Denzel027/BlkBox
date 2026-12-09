@@ -1,5 +1,4 @@
 <?php
-// One shared PostgreSQL connection. Use: $pdo = Database::connection();
 
 class Database
 {

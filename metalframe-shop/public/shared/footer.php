@@ -1,3 +1,11 @@
+<?php if (!empty($accountPage)): ?>
+<footer class="site-footer account-footer">
+  <div class="container">
+    <p>&copy; <?= date('Y') ?> BLKBOX PRINT LLC</p>
+    <a href="about.php#contact">Contact us</a>
+  </div>
+</footer>
+<?php else: ?>
 <footer class="site-footer">
   <div class="container">
     <div class="footer-details">
@@ -41,8 +49,8 @@
     </div>
   </div>
 </footer>
+<?php endif; ?>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-<script src="assets/js/main.js"></script>
 </body>
 </html>

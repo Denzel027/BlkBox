@@ -2,15 +2,16 @@
 $title = $title ?? 'BLKBOX PRINT';
 ?>
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-bs-theme="light">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=1440">
-  <title><?= $title ?> | BLKBOX PRINT</title>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><?= htmlspecialchars($title, ENT_QUOTES, 'UTF-8') ?> | BLKBOX PRINT</title>
+  <script src="assets/js/main.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Instrument+Serif&display=swap" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="assets/css/style.css" rel="stylesheet">
 </head>
-<body class="page-<?= basename($_SERVER['SCRIPT_NAME'], '.php') ?>">
+<body class="page-<?= htmlspecialchars(basename($_SERVER['SCRIPT_NAME'], '.php'), ENT_QUOTES, 'UTF-8') ?>">
 
 <?php include 'shared/nav.php'; ?>

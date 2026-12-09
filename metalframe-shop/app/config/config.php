@@ -1,6 +1,4 @@
 <?php
-// Reads the .env file (no Composer needed) and returns settings as an array.
-// Tip: if a value has special characters (! $ =), wrap it in quotes in .env.
 
 $envFile = __DIR__ . '/../../.env';
 

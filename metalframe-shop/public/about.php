@@ -3,10 +3,12 @@ $title = 'About';
 include 'shared/header.php';
 ?>
 
+<main>
+
 <section class="bg-ink section intro">
   <div class="container">
     <p class="eyebrow eyebrow-20 text-gold">About Us</p>
-    <h1 class="font-display title text-white">Your images. Our craft.</h1>
+    <h1 class="font-display title text-on-dark">Your images. Our craft.</h1>
     <p class="lead-22 text-light-gray mb-0">
       We transform your favorite images into stunning metal prints,
       bringing photographs and creative ideas to life through quality printing.
@@ -17,10 +19,10 @@ include 'shared/header.php';
 <section class="section">
   <div class="container">
     <div class="row align-items-center gx-64">
-      <div class="col-6">
+      <div class="col-12 col-md-6">
         <img src="assets/img/image4.jpg" alt="A personal impression" class="photo rounded-4">
       </div>
-      <div class="col-6">
+      <div class="col-12 col-md-6">
         <p class="eyebrow eyebrow-20 text-dark-gold">Your Printing Partner</p>
         <h2 class="font-display h-56">Made for the images<br>that matter.</h2>
         <p class="text-24 text-muted my-4">
@@ -38,23 +40,24 @@ include 'shared/header.php';
   </div>
 </section>
 
-<section class="bg-white section">
+<!-- PHP portal might be applied for shorter code -->
+<section class="bg-surface section">
   <div class="container">
     <p class="eyebrow eyebrow-24 text-dark-gold">The BLKBOX Difference</p>
     <h2 class="font-display h-64 mb-4">Quality you can see.</h2>
 
     <div class="row g-4">
-      <div class="col-4">
+      <div class="col-12 col-md-4">
         <p class="small fw-semibold text-dark-gold">01</p>
         <h3 class="font-display h4">Quality</h3>
         <p class="text-muted">Printing that brings your photographs and creative ideas to life.</p>
       </div>
-      <div class="col-4">
+      <div class="col-12 col-md-4">
         <p class="small fw-semibold text-dark-gold">02</p>
         <h3 class="font-display h4">Durability</h3>
         <p class="text-muted">Regular and Premium Metal Panels, with an option for enhanced durability.</p>
       </div>
-      <div class="col-4">
+      <div class="col-12 col-md-4">
         <p class="small fw-semibold text-dark-gold">03</p>
         <h3 class="font-display h4">Visual impact</h3>
         <p class="text-muted">Beautiful color and detail that give your favorite images a place to stand out.</p>
@@ -65,22 +68,22 @@ include 'shared/header.php';
 
 <?php include 'shared/steps.php'; ?>
 
-<section class="bg-gold-soft section" id="contact">
+<section class="callout section" id="contact">
   <div class="container">
     <div class="row align-items-center gx-64">
-      <div class="col-6">
+      <div class="col-12 col-md-6">
         <p class="eyebrow eyebrow-20 text-dark-gold">Let’s make an impression</p>
         <h2 class="font-display h-64">Contact Us</h2>
         <p class="lead-22 text-muted my-4">Have an image in mind? Connect with BLKBOX PRINT.</p>
         <a href="product.php" class="btn btn-dark">Explore Our Prints</a>
       </div>
 
-      <div class="col-6">
-        <div class="bg-white rounded-4 p-4">
+      <div class="col-12 col-md-6">
+        <div class="bg-surface rounded-4 p-4">
           <h3 class="font-display h4 mb-4">Blkbox Print LLC</h3>
 
           <p class="small fw-semibold text-dark-gold mb-1">PHONE</p>
-          <p class="font-display h4 mb-4">+1 (206) 427-6353</p>
+          <p class="text-18 fw-medium mb-4">+1 (206) 427-6353</p>
 
           <p class="small fw-semibold text-dark-gold mb-1">WEBSITE</p>
           <p class="fs-5 fw-medium mb-4">blkboxprint.com</p>
@@ -95,5 +98,7 @@ include 'shared/header.php';
     </div>
   </div>
 </section>
+
+</main>
 
 <?php include 'shared/footer.php'; ?>
