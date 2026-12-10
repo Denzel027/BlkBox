@@ -8,16 +8,16 @@ $links = [
     'about.php'   => 'About',
 ];
 ?>
-<nav class="site-nav" aria-label="Main navigation">
-  <div class="container">
-    <a class="brand" href="index.php">
+<nav class="navbar navbar-expand-lg site-nav py-3" aria-label="Main navigation">
+  <div class="container-xxl px-4 px-xl-5">
+    <a class="brand d-inline-flex align-items-center gap-2" href="index.php">
       <img src="assets/img/logo.png" alt="" width="40" height="40">
       BLKBOX PRINT
     </a>
-    <button class="nav-toggle d-lg-none" type="button" data-bs-toggle="collapse" data-bs-target="#storeNav"
+    <button class="navbar-toggler nav-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#storeNav"
             aria-controls="storeNav" aria-expanded="false" aria-label="Toggle menu">☰</button>
-    <div class="collapse d-lg-flex nav-links" id="storeNav">
-      <ul>
+    <div class="collapse navbar-collapse flex-lg-grow-0" id="storeNav">
+      <ul class="navbar-nav gap-1 gap-lg-3 gap-xl-4 align-items-lg-center pt-3 pt-lg-0">
         <?php foreach ($links as $file => $label): ?>
           <li><a class="<?= $page === $file ? 'active' : '' ?>" <?= $page === $file ? 'aria-current="page"' : '' ?> href="<?= $file ?>"><?= $label ?></a></li>
         <?php endforeach; ?>

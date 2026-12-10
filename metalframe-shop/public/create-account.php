@@ -7,15 +7,15 @@ $accountIntro = 'Create your account and make every step from image to metal a l
 include 'shared/header.php';
 ?>
 
-<main class="account-section section">
-  <div class="container">
-    <div class="row align-items-center gx-64">
+<main class="d-flex flex-grow-1 align-items-center py-5">
+  <div class="container-xxl px-4 px-xl-5">
+    <div class="row align-items-center g-4 g-xl-5">
       <div class="col-12 col-lg-7 order-2 order-lg-1">
         <?php include 'shared/account-intro.php'; ?>
       </div>
       <div class="col-12 col-lg-5 order-1 order-lg-2">
-        <div class="account-card">
-          <h1 class="font-display h-48">Create Account</h1>
+        <div class="account-card rounded-4 p-3 p-sm-4 p-xl-5">
+          <h1 class="font-display display-5">Create Account</h1>
           <p class="text-muted mb-4">A few details, then you’re ready to create.</p>
           <form class="account-form" method="post">
             <label for="fullName" class="form-label fw-semibold">Full name</label>

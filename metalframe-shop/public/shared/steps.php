@@ -5,10 +5,10 @@ $steps = [
     ['title' => 'Add your image', 'text' => 'Upload your favorite image and review your selection.'],
 ];
 ?>
-<section class="section steps text-center">
-  <div class="container">
+<section class="steps text-center py-5">
+  <div class="container-xxl px-4 px-xl-5">
     <p class="eyebrow text-dark-gold">Simple by Design</p>
-    <h2 class="font-display h-48 mb-4">Make it yours.</h2>
+    <h2 class="font-display display-5 mb-4">Make it yours.</h2>
     <div class="row g-4">
       <?php foreach ($steps as $index => $step): ?>
         <div class="col-12 col-md-4">

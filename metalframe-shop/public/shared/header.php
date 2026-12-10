@@ -12,6 +12,6 @@ $title = $title ?? 'BLKBOX PRINT';
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="assets/css/style.css" rel="stylesheet">
 </head>
-<body class="page-<?= htmlspecialchars(basename($_SERVER['SCRIPT_NAME'], '.php'), ENT_QUOTES, 'UTF-8') ?>">
+<body class="d-flex flex-column min-vh-100 page-<?= htmlspecialchars(basename($_SERVER['SCRIPT_NAME'], '.php'), ENT_QUOTES, 'UTF-8') ?>">
 
 <?php include 'shared/nav.php'; ?>

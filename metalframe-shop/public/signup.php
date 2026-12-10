@@ -12,21 +12,21 @@ $benefits = [
 include 'shared/header.php';
 ?>
 
-<main class="account-section section">
-  <div class="container">
-    <div class="row align-items-center gx-64">
+<main class="d-flex flex-grow-1 align-items-center py-5">
+  <div class="container-xxl px-4 px-xl-5">
+    <div class="row align-items-center g-4 g-xl-5">
       <div class="col-12 col-lg-7">
         <?php include 'shared/account-intro.php'; ?>
       </div>
       <div class="col-12 col-lg-5">
-        <div class="account-card">
-          <h1 class="font-display h-48">Sign up</h1>
+        <div class="account-card rounded-4 p-3 p-sm-4 p-xl-5">
+          <h1 class="font-display display-5">Sign up</h1>
           <p class="text-muted mb-4">Your moments. All in one place.</p>
           <?php foreach ($benefits as $index => [$heading, $text]): ?>
             <div class="d-flex gap-3 mb-3">
               <span class="small fw-bold text-dark-gold"><?= sprintf('%02d', $index + 1) ?></span>
               <div>
-                <h2 class="text-16 fw-bold mb-1"><?= $heading ?></h2>
+                <h2 class="fs-6 fw-bold mb-1"><?= $heading ?></h2>
                 <p class="small text-muted mb-0"><?= $text ?></p>
               </div>
             </div>
