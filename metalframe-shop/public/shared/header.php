@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . '/../../app/helpers/cart.php';
+cart_start();
 $title = $title ?? 'BLKBOX PRINT';
 ?>
 <!DOCTYPE html>

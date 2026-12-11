@@ -129,10 +129,31 @@
   };
 
   get('addToCart').onclick = function () {
-    get('cartNote').textContent = 'Added to cart: ' + get('selName').textContent + ' · ' +
-      get('selSize').textContent + ' · ' + get('selPrice').textContent + '.';
+    var btn = this, note = get('cartNote');
+    btn.disabled = true;
+    fetch('cart.php', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'X-Requested-With': 'fetch', 'Accept': 'application/json' },
+      body: new URLSearchParams({
+        action: 'add',
+        csrf: btn.dataset.csrf,
+        panel: pick('panel').value,
+        size: pick('size').value,
+        qty: 1
+      })
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        note.textContent = d.ok
+          ? 'Added to cart: ' + get('selName').textContent + ' · ' + get('selSize').textContent + '. (' + d.count + ' in cart)'
+          : d.message;
+        var badge = get('cartCount');
+        if (badge) { badge.textContent = d.count; badge.hidden = !d.count; }
+      })
+      .catch(function () { note.textContent = 'Could not add to cart. Please try again.'; })
+      .finally(function () { btn.disabled = false; });
   };
-
   get('orderBtn').onclick = function () {
     get('cartNote').textContent = 'Order clicked. Checkout is not connected yet.';
   };

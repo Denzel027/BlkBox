@@ -223,3 +223,7 @@ label.btn:focus-within, .btn-check:focus-visible + .btn-choice { outline: 2px so
 .site-footer ul { padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
 .footer-title { font-size: 24px; color: var(--gold); margin-bottom: 12px !important; }
 .footer-bottom { border-top: 1px solid #6e6251; font-size: 12px; }
+/* Cart badge */
+.site-nav li a.cart { position: relative; }
+.cart-count { position: absolute; top: -6px; right: -10px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--gold); color: #24211c; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
+.cart-count[hidden] { display: none; }

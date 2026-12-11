@@ -1,5 +1,4 @@
 <?php
-$title = 'Products';
 
 $sizes = [
   '8 × 10'  => ['w' => 8,  'h' => 10],
@@ -134,7 +133,7 @@ include 'shared/header.php';
         </div>
 
         <button type="button" class="btn btn-gold btn-18 w-100 mb-3" id="addToCart">Add to Cart</button>
-        <button type="button" class="btn btn-dark btn-18 w-100" id="orderBtn">Order</button>
+        <button type="button" class="btn btn-gold btn-18 w-100 mb-3" id="addToCart" data-csrf="<?= e(csrf_token()) ?>">Add to Cart</button>
         <p class="fs-6 text-muted mt-3 mb-0" id="cartNote" aria-live="polite">Apply your crop to add this print to your cart.</p>
       </div>
     </div>
