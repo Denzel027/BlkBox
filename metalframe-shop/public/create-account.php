@@ -1,6 +1,7 @@
 <?php
-if (session_status() !== PHP_SESSION_ACTIVE) session_start();
-$_SESSION['account_csrf'] = $_SESSION['account_csrf'] ?? bin2hex(random_bytes(32));
+require_once __DIR__ . '/../app/helpers/auth.php';
+require_once __DIR__ . '/../app/core/Database.php';
+start_session();
 
 $title = 'Create Account';
 $accountPage = true;
@@ -9,44 +10,67 @@ $accountHeading = 'A little detail.<br>A lasting impression.';
 $accountIntro = 'Create your account and make every step from image to metal a little easier.';
 
 $errors = [];
-$old = ['full_name' => '', 'email' => ''];
+$old = ['fname' => '', 'lname' => '', 'email' => '', 'phone' => ''];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $old['full_name'] = trim((string)($_POST['full_name'] ?? ''));
-    $old['email']     = strtolower(trim((string)($_POST['email'] ?? '')));
-    $password = (string)($_POST['password'] ?? '');
-    $confirm  = (string)($_POST['confirm_password'] ?? '');
+  $old['fname'] = trim($_POST['fname'] ?? '');
+  $old['lname'] = trim($_POST['lname'] ?? '');
+  $old['email'] = strtolower(trim($_POST['email'] ?? ''));
+  $old['phone'] = trim($_POST['phone'] ?? '');
+  $password = $_POST['password'] ?? '';
+  $confirm = $_POST['confirm_password'] ?? '';
 
-    if (!hash_equals($_SESSION['account_csrf'], (string)($_POST['csrf'] ?? ''))) {
-        $errors[] = 'Your session expired. Please try again.';
-    }
-    if ($old['full_name'] === '' || mb_strlen($old['full_name']) > 100) {
-        $errors[] = 'Please enter your full name.';
-    }
-    if (!filter_var($old['email'], FILTER_VALIDATE_EMAIL) || mb_strlen($old['email']) > 254) {
-        $errors[] = 'Please enter a valid email address.';
-    }
-    if (strlen($password) < 8 || !preg_match('/\d/', $password)) {
-        $errors[] = 'Use at least 8 characters for your password, including a number.';
-    } elseif (strlen($password) > 72) {
-        $errors[] = 'Your password can be up to 72 characters.';
-    }
-    if ($password !== $confirm) {
-        $errors[] = 'Your passwords must match.';
-    }
-    if (empty($_POST['terms'])) {
-        $errors[] = 'Please agree to the Terms & Conditions and Privacy Policy to create your account.';
-    }
+  if (!csrf_valid($_POST['csrf'] ?? '')) {
+    $errors[] = 'Your session expired. Please try again.';
+  }
+  if ($old['fname'] === '' || mb_strlen($old['fname']) > 50) {
+    $errors[] = 'Please enter your first name.';
+  }
+  if ($old['lname'] === '' || mb_strlen($old['lname']) > 50) {
+    $errors[] = 'Please enter your last name.';
+  }
+  if (!filter_var($old['email'], FILTER_VALIDATE_EMAIL) || mb_strlen($old['email']) > 100) {
+    $errors[] = 'Please enter a valid email address.';
+  }
+  if (mb_strlen($old['phone']) > 20) {
+    $errors[] = 'Your phone number can be up to 20 characters.';
+  }
+  if (strlen($password) < 8 || !preg_match('/\d/', $password)) {
+    $errors[] = 'Use at least 8 characters for your password, including a number.';
+  } elseif (strlen($password) > 72) {
+    $errors[] = 'Your password can be up to 72 characters.';
+  }
+  if ($password !== $confirm) {
+    $errors[] = 'Your passwords must match.';
+  }
+  if (empty($_POST['terms'])) {
+    $errors[] = 'Please agree to the Terms & Conditions and Privacy Policy to create your account.';
+  }
 
-    if (!$errors) {
-        // No database yet: the account is not saved. When you add one,
-        // insert the user here using password_hash($password, PASSWORD_DEFAULT).
-        unset($_SESSION['account_csrf']);
-        header('Location: login.php?registered=1');
-        exit;
+  if (!$errors) {
+    $hash = password_hash($password, PASSWORD_DEFAULT);
+    $phone = $old['phone'] === '' ? null : $old['phone'];
+
+    try {
+      $stmt = Database::connection('auth')->prepare('CALL public.sp_register_customer(:fname, :lname, :email, :phone, :hash, NULL::integer)');
+      $stmt->execute([
+        ':fname' => $old['fname'],
+        ':lname' => $old['lname'],
+        ':email' => $old['email'],
+        ':phone' => $phone,
+        ':hash'  => $hash,
+      ]);
+      header('Location: login.php?registered=1');
+      exit;
+    } catch (PDOException $e) {
+      if ($e->getCode() === '23505') {
+        $errors[] = 'That email is already registered.';
+      } else {
+        $errors[] = 'We could not create your account. Please try again.';
+      }
     }
+  }
 }
-
 include 'shared/header.php';
 ?>
 
@@ -70,16 +94,24 @@ include 'shared/header.php';
               </div>
             <?php endif; ?>
 
-            <label for="fullName" class="form-label fw-semibold">Full name</label>
-            <input class="form-control mb-3" id="fullName" name="full_name" value="<?= htmlspecialchars($old['full_name']) ?>" maxlength="100" autocomplete="name" placeholder="Enter your full name" required>
-
+            <div class="row g-3 mb-3">
+              <div class="col-6">
+                <label for="fname" class="form-label fw-semibold">First name</label>
+                <input class="form-control" id="fname" name="fname" value="<?= h($old['fname']) ?>" maxlength="50" autocomplete="given-name" placeholder="First name" required>
+              </div>
+              <div class="col-6">
+                <label for="lname" class="form-label fw-semibold">Last name</label>
+                <input class="form-control" id="lname" name="lname" value="<?= h($old['lname']) ?>" maxlength="50" autocomplete="family-name" placeholder="Last name" required>
+              </div>
+            </div>
             <label for="email" class="form-label fw-semibold">Email address</label>
             <input class="form-control mb-3" id="email" name="email" value="<?= htmlspecialchars($old['email']) ?>" maxlength="254" type="email" autocomplete="email" placeholder="you@example.com" required>
-
+            <label for="phone" class="form-label fw-semibold">Phone number <span class="text-muted fw-normal">(optional)</span></label>
+            <input class="form-control mb-3" id="phone" name="phone" value="<?= h($old['phone']) ?>" maxlength="20" type="tel" autocomplete="tel" placeholder="09xx xxx xxxx">
             <label for="password" class="form-label fw-semibold">Password</label>
             <div class="input-group password">
               <input class="form-control" id="password" name="password" maxlength="72" type="password" autocomplete="new-password" placeholder="Create a password"
-                     minlength="8" pattern="(?=.*[0-9]).{8,}" aria-describedby="passwordHelp" required>
+                minlength="8" pattern="(?=.*[0-9]).{8,}" aria-describedby="passwordHelp" required>
               <button class="btn btn-light" type="button" aria-controls="password" aria-pressed="false">Show</button>
             </div>
             <p id="passwordHelp" class="small text-muted mt-2">Use at least 8 characters, including a number.</p>

@@ -1,4 +1,37 @@
 <?php
+require_once __DIR__ . '/../app/helpers/auth.php';
+require_once __DIR__ . '/../app/core/Database.php';
+start_session();
+
+if (is_logged_in()) {
+  header('Location: product.php');
+  exit;
+}
+
+$error = '';
+$email = '';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+  $email = strtolower(trim($_POST['email'] ?? ''));
+  $password = $_POST['password'] ?? '';
+
+  if (!csrf_valid($_POST['csrf'] ?? '')) {
+    $error = 'Your session expired. Please try again.';
+  } else {
+    $stmt = Database::connection('auth')->prepare('SELECT customer_id, fname, lname, email, password_hash FROM public.fn_get_login_customer(:email)');
+    $stmt->execute([':email' => $email]);
+    $customer = $stmt->fetch();
+
+    if ($customer && password_verify($password, $customer['password_hash'])) {
+      session_regenerate_id(true);
+      $_SESSION['customer_id'] = $customer['customer_id'];
+      $_SESSION['customer_name'] = $customer['fname'];
+      header('Location: product.php');
+      exit;
+    }
+    $error = 'Incorrect email or password.';
+  }
+}
 $title = 'Login';
 $accountPage = true;
 $accountEyebrow = 'Welcome back to BLKBOX';
@@ -17,18 +50,26 @@ include 'shared/header.php';
         <div class="account-card rounded-4 p-3 p-sm-4 p-xl-5">
           <h1 class="font-display display-5">Login</h1>
           <p class="text-muted mb-4">Welcome back. Let’s make something lasting.</p>
-          <form class="account-form" method="post">
+          <form class="account-form" method="post" action="login.php">
+            <input type="hidden" name="csrf" value="<?= h(csrf_token()) ?>">
+            <?php if ($error): ?>
+              <div class="form-error mb-3" role="alert">
+                <p class="small mb-0"><?= h($error) ?></p>
+              </div>
+            <?php elseif (isset($_GET['registered'])): ?>
+              <p class="small text-muted mb-3" role="status">Account created. You can log in now.</p>
+            <?php endif; ?>
+
             <label for="email" class="form-label fw-semibold">Email address</label>
-            <input class="form-control mb-3" id="email" type="email" autocomplete="username" placeholder="you@example.com" required>
+            <input class="form-control mb-3" id="email" name="email" value="<?= h($email) ?>" type="email" autocomplete="username" placeholder="you@example.com" required>
 
             <label for="password" class="form-label fw-semibold">Password</label>
             <div class="input-group password mb-3">
-              <input class="form-control" id="password" type="password" autocomplete="current-password" placeholder="Enter your password" required>
+              <input class="form-control" id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required>
               <button class="btn btn-light" type="button" aria-controls="password" aria-pressed="false">Show</button>
             </div>
 
             <button class="btn btn-dark w-100 mb-3" type="submit">Login</button>
-            <p class="small text-muted mb-3" role="status" hidden></p>
           </form>
           <p class="small mb-0">New to BLKBOX? <a href="create-account.php" class="fw-bold">Create Account</a></p>
         </div>

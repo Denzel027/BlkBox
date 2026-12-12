@@ -1,108 +1,137 @@
 <?php
-const CART_MAX_QTY = 10;
+require_once __DIR__ . '/auth.php';
+require_once __DIR__ . '/../core/Database.php';
 
-function cart_start(): void
+const MAX_QTY = 10;
+
+function money($amount)
 {
-    if (session_status() === PHP_SESSION_NONE) session_start();
+    return '$' . number_format((float) $amount, 2);
 }
 
-function catalog(): array
+function upload_dir()
 {
-    static $catalog = null;
-    return $catalog ??= require __DIR__ . '/../config/catalog.php';
+    return __DIR__ . '/../../storage/uploads';
 }
 
-// Checks a panel + size (like "8x10") against the catalog. Returns details, or null if invalid.
-function catalog_lookup(string $panel, string $sizeValue): ?array
+function customer_transaction($work)
 {
-    $c = catalog();
-    if (!isset($c['panels'][$panel])) return null;
-
-    foreach ($c['sizes'] as $label => $dim) {
-        if ($dim['w'] . 'x' . $dim['h'] !== $sizeValue) continue;
-        $price = $c['prices'][$panel][$label] ?? null;
-        if ($price === null) return null;
-        return [
-            'panel'      => $panel,
-            'size'       => $sizeValue,
-            'panel_name' => $c['panels'][$panel]['name'],
-            'size_label' => $label,
-            'price'      => $price,
-        ];
+    $pdo = Database::connection('customer');
+    $pdo->beginTransaction();
+    try {
+        $stmt = $pdo->prepare("SELECT set_config('metalframe.customer_id', CAST(:id AS text), true)");
+        $stmt->execute([':id' => $_SESSION['customer_id']]);
+        $result = $work($pdo);
+        $pdo->commit();
+        return $result;
+    } catch (Exception $e) {
+        $pdo->rollBack();
+        throw $e;
     }
-    return null;
 }
 
-function cart_items(): array
+function catalog()
 {
-    cart_start();
-    $items = [];
-    foreach ($_SESSION['cart'] ?? [] as $key => $line) {
-        $info = catalog_lookup($line['panel'], $line['size']); // price always comes from the catalog
-        if (!$info) continue;
-        $qty = max(1, min(CART_MAX_QTY, (int) $line['qty']));
-        $items[$key] = $info + ['key' => $key, 'qty' => $qty, 'subtotal' => $info['price'] * $qty];
+    $stmt = Database::connection('customer')->query('SELECT * FROM public.fn_get_catalog()');
+    return $stmt->fetchAll();
+}
+
+function cart_items()
+{
+    if (!is_logged_in()) {
+        return [];
     }
-    return $items;
+    return customer_transaction(function ($pdo) {
+        $stmt = $pdo->prepare('SELECT * FROM public.fn_get_cart(:id)');
+        $stmt->execute([':id' => $_SESSION['customer_id']]);
+        return $stmt->fetchAll();
+    });
 }
 
-function cart_count(): int
+function cart_total()
 {
-    if (session_status() !== PHP_SESSION_ACTIVE) return 0;
-    return array_sum(array_column(cart_items(), 'qty'));
+    if (!is_logged_in()) {
+        return 0;
+    }
+    return customer_transaction(function ($pdo) {
+        $stmt = $pdo->prepare('SELECT public.fn_get_cart_total(:id)');
+        $stmt->execute([':id' => $_SESSION['customer_id']]);
+        return $stmt->fetchColumn();
+    });
 }
 
-function cart_total(): int
+function cart_count()
 {
-    return array_sum(array_column(cart_items(), 'subtotal'));
+    $count = 0;
+    foreach (cart_items() as $item) {
+        $count += $item['quantity'];
+    }
+    return $count;
 }
 
-function cart_add(string $panel, string $size, int $qty = 1): ?string
+function cart_add($product_id, $qty, $file_name)
 {
-    if (!catalog_lookup($panel, $size)) return 'That panel and size combination is not available.';
-    cart_start();
-    $key = $panel . '|' . $size;
-    $current = $_SESSION['cart'][$key]['qty'] ?? 0;
-    $_SESSION['cart'][$key] = [
-        'panel' => $panel,
-        'size'  => $size,
-        'qty'   => min(CART_MAX_QTY, $current + max(1, $qty)),
-    ];
-    return null;
+    customer_transaction(function ($pdo) use ($product_id, $qty, $file_name) {
+        $stmt = $pdo->prepare('CALL public.sp_upload_photo(:id, :path, NULL::integer)');
+        $stmt->execute([':id' => $_SESSION['customer_id'], ':path' => $file_name]);
+        $photo_id = $stmt->fetchColumn();
+
+        $stmt = $pdo->prepare('CALL public.sp_add_to_cart(:id, :photo, :product, :qty, NULL::integer)');
+        $stmt->execute([
+            ':id'      => $_SESSION['customer_id'],
+            ':photo'   => $photo_id,
+            ':product' => $product_id,
+            ':qty'     => $qty,
+        ]);
+    });
 }
 
-function cart_set_qty(string $key, int $qty): void
+function cart_update($cart_item_id, $qty)
 {
-    cart_start();
-    if (!isset($_SESSION['cart'][$key])) return;
-    if ($qty < 1) { unset($_SESSION['cart'][$key]); return; }
-    $_SESSION['cart'][$key]['qty'] = min(CART_MAX_QTY, $qty);
+    customer_transaction(function ($pdo) use ($cart_item_id, $qty) {
+        if ($qty < 1) {
+            $stmt = $pdo->prepare('CALL public.sp_remove_cart_item(:item, :id)');
+            $stmt->execute([':item' => $cart_item_id, ':id' => $_SESSION['customer_id']]);
+        } else {
+            $stmt = $pdo->prepare('CALL public.sp_update_cart_quantity(:item, :id, :qty)');
+            $stmt->execute([':item' => $cart_item_id, ':id' => $_SESSION['customer_id'], ':qty' => min($qty, MAX_QTY)]);
+        }
+    });
 }
 
-function cart_remove(string $key): void
+function cart_remove($cart_item_id)
 {
-    cart_start();
-    unset($_SESSION['cart'][$key]);
+    customer_transaction(function ($pdo) use ($cart_item_id) {
+        $stmt = $pdo->prepare('CALL public.sp_remove_cart_item(:item, :id)');
+        $stmt->execute([':item' => $cart_item_id, ':id' => $_SESSION['customer_id']]);
+    });
 }
 
-function csrf_token(): string
+function customer_photos()
 {
-    cart_start();
-    return $_SESSION['csrf'] ??= bin2hex(random_bytes(32));
+    return customer_transaction(function ($pdo) {
+        $stmt = $pdo->prepare('SELECT photo_id, file_path FROM public.fn_get_photos(:id, 1000, 0)');
+        $stmt->execute([':id' => $_SESSION['customer_id']]);
+        return $stmt->fetchAll();
+    });
 }
 
-function csrf_valid(?string $token): bool
+function save_photo($file)
 {
-    cart_start();
-    return is_string($token) && isset($_SESSION['csrf']) && hash_equals($_SESSION['csrf'], $token);
-}
-
-function money(int $n): string
-{
-    return '$' . number_format($n);
-}
-
-function e(?string $s): string
-{
-    return htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
+    if (!$file || $file['error'] !== UPLOAD_ERR_OK || $file['size'] > 8 * 1024 * 1024) {
+        return false;
+    }
+    $types = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
+    $info = getimagesize($file['tmp_name']);
+    if (!$info || !isset($types[$info['mime']])) {
+        return false;
+    }
+    if (!is_dir(upload_dir())) {
+        mkdir(upload_dir(), 0755, true);
+    }
+    $name = bin2hex(random_bytes(16)) . '.' . $types[$info['mime']];
+    if (!move_uploaded_file($file['tmp_name'], upload_dir() . '/' . $name)) {
+        return false;
+    }
+    return $name;
 }

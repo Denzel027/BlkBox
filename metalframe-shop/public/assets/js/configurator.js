@@ -8,7 +8,7 @@
   var sizes = document.querySelectorAll('input[name=size]');
   var NOTE = 'Apply your crop to add this print to your cart.';
   var img = new Image();
-  var f = {}, x, y, base, scale, last;
+  var f = {}, x, y, base, scale, last, applied = false;
   canvas.style.touchAction = 'none';
 
 
@@ -51,6 +51,7 @@
       zoom.value = 100;
       get('zoomValue').textContent = '100%';
     }
+    applied = false;
     show(img.src);
     get('cartNote').textContent = NOTE;
     draw();
@@ -125,34 +126,39 @@
     result.getContext('2d').drawImage(img, (f.x - x) / scale, (f.y - y) / scale,
       f.w / scale, f.h / scale, 0, 0, result.width, result.height);
     show(result.toDataURL('image/jpeg', 0.92));
+    applied = true;
     get('cartNote').textContent = 'Crop applied. You can now add this print to your cart.';
   };
 
   get('addToCart').onclick = function () {
     var btn = this, note = get('cartNote');
+    if (!applied) { note.textContent = NOTE; return; }
     btn.disabled = true;
-    fetch('cart.php', {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: { 'X-Requested-With': 'fetch', 'Accept': 'application/json' },
-      body: new URLSearchParams({
-        action: 'add',
-        csrf: btn.dataset.csrf,
-        panel: pick('panel').value,
-        size: pick('size').value,
-        qty: 1
+    result.toBlob(function (blob) {
+      var data = new FormData();
+      data.append('action', 'add');
+      data.append('csrf', btn.dataset.csrf);
+      data.append('product_id', pick('size').dataset[pick('panel').value + 'Id']);
+      data.append('qty', 1);
+      data.append('photo', blob, 'print.jpg');
+      fetch('cart.php', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'X-Requested-With': 'fetch' },
+        body: data
       })
-    })
-      .then(function (r) { return r.json(); })
-      .then(function (d) {
-        note.textContent = d.ok
-          ? 'Added to cart: ' + get('selName').textContent + ' · ' + get('selSize').textContent + '. (' + d.count + ' in cart)'
-          : d.message;
-        var badge = get('cartCount');
-        if (badge) { badge.textContent = d.count; badge.hidden = !d.count; }
-      })
-      .catch(function () { note.textContent = 'Could not add to cart. Please try again.'; })
-      .finally(function () { btn.disabled = false; });
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          if (d.login) { window.location = 'login.php'; return; }
+          note.textContent = d.ok
+            ? 'Added to cart: ' + get('selName').textContent + ' · ' + get('selSize').textContent + '. (' + d.count + ' in cart)'
+            : d.message;
+          var badge = get('cartCount');
+          if (badge) { badge.textContent = d.count; badge.hidden = !d.count; }
+        })
+        .catch(function () { note.textContent = 'Could not add to cart. Please try again.'; })
+        .finally(function () { btn.disabled = false; });
+    }, 'image/jpeg', 0.92);
   };
   get('orderBtn').onclick = function () {
     get('cartNote').textContent = 'Order clicked. Checkout is not connected yet.';
