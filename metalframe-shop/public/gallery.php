@@ -1,4 +1,6 @@
 <?php
+if (session_status() !== PHP_SESSION_ACTIVE) session_start();
+$_SESSION['review_csrf'] = $_SESSION['review_csrf'] ?? bin2hex(random_bytes(32));
 $title = 'Gallery';
 
 $prints = [
@@ -41,6 +43,30 @@ include 'shared/header.php';
           </div>
         </div>
       <?php endforeach; ?>
+    </div>
+
+  </div>
+</section>
+
+<section class="reviews py-5">
+  <div class="container-xxl px-4 px-xl-5">
+
+    <h2 class="font-display reviews-title mb-2">Product Reviews</h2>
+    <p class="text-18 text-muted mb-4">No reviews yet.</p>
+
+    <div class="row g-4 g-xl-5 pt-4 border-top">
+      <div class="col-12 col-lg-4">
+        <h2 class="font-display h1 mb-2">Leave a review</h2>
+        <p class="text-muted mb-0">Tell us what you thought of your metal print.</p>
+      </div>
+      <div class="col-12 col-lg-8">
+        <form class="review-form" data-csrf="<?= htmlspecialchars($_SESSION['review_csrf']) ?>" novalidate>
+          <label for="reviewText" class="form-label fw-semibold">Your review</label>
+          <textarea id="reviewText" name="review" class="form-control mb-3" rows="4" maxlength="1000" required></textarea>
+          <button type="submit" class="btn btn-dark btn-18">Submit review</button>
+          <p role="status" class="small text-muted mt-3 mb-0" hidden></p>
+        </form>
+      </div>
     </div>
 
   </div>
