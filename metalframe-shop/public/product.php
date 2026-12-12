@@ -132,8 +132,8 @@ include 'shared/header.php';
           <p class="fs-6 text-muted mb-0">Price per print, based on the supplied price list.</p>
         </div>
 
-        <button type="button" class="btn btn-gold btn-18 w-100 mb-3" id="addToCart">Add to Cart</button>
-        <button type="button" class="btn btn-gold btn-18 w-100 mb-3" id="addToCart" data-csrf="<?= e(csrf_token()) ?>">Add to Cart</button>
+        <button type="button" class="btn btn-dark btn-18 w-100 mb-3" id="addToCart" data-csrf="<?= e(csrf_token()) ?>">Add to Cart</button>
+        <button type="button" class="btn btn-muted btn-18 w-100" id="orderBtn">Order</button>
         <p class="fs-6 text-muted mt-3 mb-0" id="cartNote" aria-live="polite">Apply your crop to add this print to your cart.</p>
       </div>
     </div>

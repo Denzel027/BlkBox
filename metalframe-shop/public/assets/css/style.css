@@ -144,6 +144,17 @@ body { font-family: "DM Sans", sans-serif; background: var(--paper); color: var(
   --action-text: #211a0e;
   --bs-btn-border-color: var(--gold);
 }
+.btn-muted {
+  --bs-btn-color: var(--disabled-text);
+  --bs-btn-hover-color: var(--disabled-text);
+  --bs-btn-active-color: var(--disabled-text);
+  --bs-btn-bg: var(--disabled-bg);
+  --bs-btn-border-color: var(--disabled-bg);
+  --bs-btn-hover-bg: var(--disabled-bg);
+  --bs-btn-hover-border-color: var(--disabled-bg);
+  --bs-btn-active-bg: var(--disabled-bg);
+  --bs-btn-active-border-color: var(--disabled-bg);
+}
 .btn:disabled, .btn.disabled {
   --bs-btn-disabled-color: var(--disabled-text);
   --bs-btn-disabled-bg: var(--disabled-bg);
