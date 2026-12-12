@@ -85,7 +85,7 @@ include 'shared/header.php';
           <h1 class="font-display display-5">Create Account</h1>
           <p class="text-muted mb-4">A few details, then you’re ready to create.</p>
           <form class="account-form" method="post" action="create-account.php" data-live>
-            <input type="hidden" name="csrf" value="<?= htmlspecialchars($_SESSION['account_csrf']) ?>">
+            <input type="hidden" name="csrf" value="<?= h(csrf_token()) ?>">
             <?php if ($errors): ?>
               <div class="form-error mb-3" role="alert">
                 <?php foreach ($errors as $error): ?>
