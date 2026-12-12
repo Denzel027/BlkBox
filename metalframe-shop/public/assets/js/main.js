@@ -39,6 +39,28 @@
       };
     });
 
+    document.querySelectorAll('.review-form').forEach(function (form) {
+      var field = form.querySelector('textarea');
+      var button = form.querySelector('button[type="submit"]');
+      var status = form.querySelector('[role="status"]');
+      function say(message) { status.textContent = message; status.hidden = false; }
+      form.onsubmit = function (event) {
+        event.preventDefault();
+        if (field.value.trim().length < 10) { say('Please write at least 10 characters.'); return; }
+        button.disabled = true;
+        fetch('reviews.php', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'X-Requested-With': 'fetch', 'Accept': 'application/json' },
+          body: new URLSearchParams({ csrf: form.dataset.csrf, review: field.value })
+        })
+          .then(function (r) { return r.json(); })
+          .then(function (d) { say(d.message); if (d.ok) field.value = ''; })
+          .catch(function () { say('Could not send your review. Please try again.'); })
+          .finally(function () { button.disabled = false; });
+      };
+    });
+
     document.querySelectorAll('.account-form').forEach(function (form) {
       var password = form.querySelector('#password');
       var confirm = form.querySelector('#confirmPassword');
@@ -49,12 +71,25 @@
         confirm.addEventListener('input', checkMatch);
         password.addEventListener('input', checkMatch);
       }
-      form.onsubmit = function (event) {
-        event.preventDefault();
-        var status = form.querySelector('[role="status"]');
-        status.textContent = 'This page is a preview. Your details were not submitted.';
-        status.hidden = false;
-      };
+      if (form.hasAttribute('data-live')) {
+        var dialog = document.getElementById('termsDialog');
+        var accepted = form.querySelector('#terms');
+        if (dialog && accepted) {
+          form.addEventListener('submit', function (event) {
+            if (accepted.value === '1') return;
+            event.preventDefault();
+            dialog.showModal();
+          });
+          document.getElementById('termsAgree').onclick = function () {
+            accepted.value = '1';
+            dialog.close();
+            form.requestSubmit();
+          };
+          document.getElementById('termsCancel').onclick = function () { dialog.close(); };
+          dialog.addEventListener('click', function (event) { if (event.target === dialog) dialog.close(); });
+        }
+        return;
+      }
     });
   });
 })();
