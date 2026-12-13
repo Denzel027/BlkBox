@@ -24,7 +24,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $stmt = Database::connection('auth')->prepare('SELECT admin_id, username, password_hash FROM public.fn_get_login_admin(:u)');
     $stmt->execute([':u' => $username]);
     $admin = $stmt->fetch();
-    // Always run password_verify so response time doesn't reveal valid usernames
+    // Always run password_verify so response time doesn't reveal valid usernames.
     $hash = $admin['password_hash'] ?? '$2y$10$usesomesillystringforsaltuQ0pQ2x3oGm1H9Y3pQ0e6Qe1tq7yK';
     if (password_verify($password, $hash) && $admin) {
       session_regenerate_id(true);
