@@ -9,7 +9,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   $action = $_POST['action'] ?? '';
   $status = 200;
 
-  if (!is_logged_in()) {
+  if (!$_POST && !$_FILES && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
+    $error = UPLOAD_TOO_LARGE;
+    $status = 413;
+  } elseif (!is_logged_in()) {
     $error = 'Please log in to add prints to your cart.';
     $status = 401;
   } elseif (!csrf_valid($_POST['csrf'] ?? '')) {
@@ -17,7 +20,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $status = 400;
   } else {
     try {
-      if ($action === 'add') {
+      if ($action === 'add' && upload_too_large($_FILES['photo'] ?? null)) {
+        $error = UPLOAD_TOO_LARGE;
+        $status = 413;
+      } elseif ($action === 'add') {
         $name = save_photo($_FILES['photo'] ?? null);
         if ($name === false) {
           $error = 'Upload a JPG, PNG or WebP image up to 8 MB.';

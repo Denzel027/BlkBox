@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../app/helpers/auth.php';
 require_once __DIR__ . '/../app/core/Database.php';
+require_once __DIR__ . '/../app/helpers/throttle.php';
 start_session();
 
 if (is_logged_in()) {
@@ -18,18 +19,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   if (!csrf_valid($_POST['csrf'] ?? '')) {
     $error = 'Your session expired. Please try again.';
   } else {
-    $stmt = Database::connection('auth')->prepare('SELECT customer_id, fname, lname, email, password_hash FROM public.fn_get_login_customer(:email)');
-    $stmt->execute([':email' => $email]);
-    $customer = $stmt->fetch();
+    $account = throttle_key('account', $email);
+    $source = throttle_key('source', $_SERVER['REMOTE_ADDR'] ?? '');
 
-    if ($customer && password_verify($password, $customer['password_hash'])) {
-      session_regenerate_id(true);
-      $_SESSION['customer_id'] = $customer['customer_id'];
-      $_SESSION['customer_name'] = $customer['fname'];
-      header('Location: product.php');
-      exit;
+    try {
+      $db = Database::connection('auth');
+
+      if (!login_allowed($db, $source, LOGIN_SOURCE_LIMIT) || !login_allowed($db, $account, LOGIN_ACCOUNT_LIMIT)) {
+        $error = 'Unable to log in right now. Please wait a minute and try again.';
+      } else {
+        $stmt = $db->prepare('SELECT customer_id, fname, lname, email, password_hash FROM public.fn_get_login_customer(:email)');
+        $stmt->execute([':email' => $email]);
+        $customer = $stmt->fetch();
+
+        if ($customer && password_verify($password, $customer['password_hash'])) {
+          login_succeeded($db, $account, $source);
+          session_regenerate_id(true);
+          $_SESSION['customer_id'] = $customer['customer_id'];
+          $_SESSION['customer_name'] = $customer['fname'];
+          header('Location: product.php');
+          exit;
+        }
+        $error = 'Incorrect email or password.';
+      }
+    } catch (Throwable $e) {
+      error_log('Customer login failed: ' . $e->getMessage());
+      http_response_code(503);
+      $error = 'Login is temporarily unavailable. Please try again later.';
     }
-    $error = 'Incorrect email or password.';
   }
 }
 $title = 'Login';

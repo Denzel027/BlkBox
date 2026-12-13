@@ -7,19 +7,15 @@ if (!is_logged_in()) {
     exit;
 }
 
-$photo_id = (int) ($_GET['id'] ?? 0);
+$photo_id = filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 2147483647]]);
+$file = $photo_id ? customer_photo_file($photo_id) : null;
 
-foreach (customer_photos() as $photo) {
-    if ((int) $photo['photo_id'] === $photo_id) {
-        $path = upload_dir() . '/' . basename($photo['file_path']);
-        if (is_file($path)) {
-            header('Content-Type: ' . getimagesize($path)['mime']);
-            header('X-Content-Type-Options: nosniff');
-            header('Cache-Control: private, max-age=3600');
-            readfile($path);
-            exit;
-        }
-    }
+if (!$file || !is_file($file)) {
+    http_response_code(404);
+    exit;
 }
 
-http_response_code(404);
+header('Content-Type: ' . getimagesize($file)['mime']);
+header('X-Content-Type-Options: nosniff');
+header('Cache-Control: private, max-age=3600');
+readfile($file);

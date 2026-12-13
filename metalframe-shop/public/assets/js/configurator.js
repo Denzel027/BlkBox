@@ -7,6 +7,7 @@
   var ctx = canvas.getContext('2d'), W = canvas.width, H = canvas.height;
   var sizes = document.querySelectorAll('input[name=size]');
   var NOTE = 'Apply your crop to add this print to your cart.';
+  var file = get('fileInput'), add = get('addToCart');
   var img = new Image();
   var f = {}, x, y, base, scale, last, applied = false;
   canvas.style.touchAction = 'none';
@@ -16,6 +17,9 @@
     get('previewExample').hidden = !!url;
     get('printFrame').innerHTML = url ? '<img src="' + url + '" alt="">' : '';
   }
+
+
+  function product(size) { return JSON.parse(size.dataset.products)[pick('panel').value]; }
 
 
   function draw() {
@@ -59,19 +63,20 @@
 
 
   function update() {
-    var key = pick('panel').value, old = f.w;
+    var old = f.w;
     sizes.forEach(function (s) {
-      s.disabled = !s.dataset[key];
-      s.nextElementSibling.lastElementChild.textContent = s.dataset[key] ? '$' + s.dataset[key] : 'N/A';
+      var option = product(s);
+      s.disabled = s.parentElement.hidden = !option;
+      s.nextElementSibling.lastElementChild.textContent = option ? option.price : '';
     });
     if (pick('size').disabled) [].find.call(sizes, function (s) { return !s.disabled; }).checked = true;
 
-    var s = pick('size').dataset, box = get('previewBox');
+    var option = product(pick('size')), s = pick('size').dataset, box = get('previewBox');
     var g = (function r(a, b) { return b ? r(b, a % b) : a; })(s.w, s.h);
     var ppi = Math.min(box.clientWidth / box.dataset.w, box.clientHeight / box.dataset.h);
     get('selName').textContent = pick('panel').dataset.name;
     get('selSize').textContent = s.label;
-    get('selPrice').textContent = '$' + s[key];
+    get('selPrice').textContent = option.price;
     get('cropRatio').textContent = s.label + ' in · ' + s.w / g + ':' + s.h / g + ' ratio';
     get('printFrame').style.width = Math.round(s.w * ppi) + 'px';
     get('printFrame').style.height = Math.round(s.h * ppi) + 'px';
@@ -86,7 +91,7 @@
   document.querySelectorAll('input[name=panel], input[name=size]').forEach(function (r) { r.onchange = update; });
 
 
-  get('fileInput').onchange = function () {
+  if (file) file.onchange = function () {
     if (this.files[0]) img.src = URL.createObjectURL(this.files[0]);
   };
   img.onload = function () {
@@ -130,15 +135,20 @@
     get('cartNote').textContent = 'Crop applied. You can now add this print to your cart.';
   };
 
-  get('addToCart').onclick = function () {
+  if (add) add.onclick = function () {
     var btn = this, note = get('cartNote');
     if (!applied) { note.textContent = NOTE; return; }
     btn.disabled = true;
     result.toBlob(function (blob) {
+      if (blob.size > 8 * 1024 * 1024) {
+        note.textContent = 'Your image is too large. The limit is 8 MB.';
+        btn.disabled = false;
+        return;
+      }
       var data = new FormData();
       data.append('action', 'add');
       data.append('csrf', btn.dataset.csrf);
-      data.append('product_id', pick('size').dataset[pick('panel').value + 'Id']);
+      data.append('product_id', product(pick('size')).id);
       data.append('qty', 1);
       data.append('photo', blob, 'print.jpg');
       fetch('cart.php', {

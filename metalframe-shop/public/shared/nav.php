@@ -33,7 +33,12 @@ $links = [
           </a>
         </li>
         <?php if (is_logged_in()): ?>
-          <li><a class="signin" href="logout.php">Logout</a></li>
+          <li>
+            <form class="m-0" method="post" action="logout.php">
+              <input type="hidden" name="csrf" value="<?= h(csrf_token()) ?>">
+              <button class="signin" type="submit">Logout</button>
+            </form>
+          </li>
         <?php else: ?>
           <li><a class="signin" href="signup.php">Sign in</a></li>
         <?php endif; ?>

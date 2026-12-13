@@ -87,6 +87,8 @@ body { font-family: "DM Sans", sans-serif; background: var(--paper); color: var(
 .site-nav li a.active { font-weight: 600; }
 .site-nav li a.active::after { content: ""; position: absolute; bottom: 5px; left: 0; width: 20px; height: 2px; background: var(--gold); }
 .site-nav li a.signin { font-weight: 600; color: var(--on-dark); }
+.site-nav li button.signin { min-height: 44px; padding: 12px 0; border: 0; background: none; font-size: 14px; font-weight: 600; color: var(--on-dark); }
+.site-nav li button.signin:hover { color: var(--gold); }
 .theme-toggle, .nav-toggle { background: transparent; border: 1px solid #80715d; color: var(--on-dark); border-radius: 8px; }
 .theme-toggle { min-height: 42px; padding: 8px 12px; font-size: 13px; white-space: nowrap; }
 .nav-toggle { min-width: 44px; min-height: 44px; color: var(--gold); font-size: 22px; }

@@ -3,6 +3,8 @@ require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/../core/Database.php';
 
 const MAX_QTY = 10;
+const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
+const UPLOAD_TOO_LARGE = 'Your image is too large. The limit is 8 MB.';
 
 function money($amount)
 {
@@ -11,7 +13,7 @@ function money($amount)
 
 function upload_dir()
 {
-    return __DIR__ . '/../../storage/uploads';
+    return (require __DIR__ . '/../config/config.php')['upload_dir'];
 }
 
 function customer_transaction($work)
@@ -107,18 +109,24 @@ function cart_remove($cart_item_id)
     });
 }
 
-function customer_photos()
+function customer_photo_file($photo_id)
 {
-    return customer_transaction(function ($pdo) {
-        $stmt = $pdo->prepare('SELECT photo_id, file_path FROM public.fn_get_photos(:id, 1000, 0)');
-        $stmt->execute([':id' => $_SESSION['customer_id']]);
-        return $stmt->fetchAll();
+    $path = customer_transaction(function ($pdo) use ($photo_id) {
+        $stmt = $pdo->prepare('SELECT public.fn_get_photo_path(:id, :photo)');
+        $stmt->execute([':id' => $_SESSION['customer_id'], ':photo' => $photo_id]);
+        return $stmt->fetchColumn();
     });
+    return $path ? upload_dir() . '/' . basename($path) : null;
+}
+
+function upload_too_large($file)
+{
+    return $file && (in_array($file['error'], [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true) || $file['size'] > MAX_UPLOAD_BYTES);
 }
 
 function save_photo($file)
 {
-    if (!$file || $file['error'] !== UPLOAD_ERR_OK || $file['size'] > 8 * 1024 * 1024) {
+    if (!$file || $file['error'] !== UPLOAD_ERR_OK || upload_too_large($file)) {
         return false;
     }
     $types = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
