@@ -154,8 +154,6 @@ function admin_head($page)
         'audit' => ['Audit log', 'Order, payment, account and inventory changes · Manila time'],
         'products' => ['Product inventory', 'Manage product price and availability by frame type and size.']];
   [$title, $sub] = $T[$page];
-  $GLOBALS['unavail'] = array_values(array_filter(catalog(), fn($p) => !isav($p[7])));
-  $cnt = count($GLOBALS['unavail']);
   $on = fn($k) => $page === $k ? ' on" aria-current="page' : '';
 ?>
 <!doctype html>
@@ -178,7 +176,6 @@ function admin_head($page)
   <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 8h9M17 8h3M4 16h3M11 16h9"/><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/></symbol>
   <symbol id="i-out" viewBox="0 0 24 24"><path d="M9 4H5v16h4M15 8l4 4-4 4M19 12H9"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
-  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 1112 0v5l1.5 2h-15L6 16zM10 20.5a2 2 0 004 0"/></symbol>
   <symbol id="i-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
 </svg>
 <div class="app d-block d-lg-grid">
@@ -194,41 +191,25 @@ function admin_head($page)
   <main class="panel px-3 pb-4 p-lg-4 p-xl-5 my-lg-2 me-lg-2">
     <header class="topbar gap-2 flex-wrap d-flex d-lg-none">
       <a class="brand flex-shrink-1" href="index.php"><img src="../assets/img/logo.png" alt=""><span class="d-none d-sm-inline">BLKBOX Studio</span></a>
-      <div class="topact">
-        <button class="bx bellm" type="button" data-open="m-avail" aria-label="Product availability"><?= icon('bell') ?><b><?= $cnt ?></b></button>
-        <button class="bx" type="button" data-panel aria-expanded="false">Menu</button>
-      </div>
+      <button class="bx" type="button" data-panel aria-expanded="false">Menu</button>
     </header>
     <nav class="tabs d-flex flex-wrap gap-2 d-lg-none" aria-label="Sections">
       <a class="bx<?= $on('overview') ?>" href="index.php">Overview</a><a class="bx<?= $on('orders') ?>" href="orders.php">Orders</a><a class="bx<?= $on('products') ?>" href="products.php">Products</a><a class="bx<?= $on('audit') ?>" href="audit.php">Audit log</a>
     </nav>
     <div class="head mt-4 mt-lg-0 d-block d-lg-flex">
       <div><h1><?= h($title) ?></h1><?php if ($sub): ?><p class="sub"><?= h($sub) ?></p><?php endif; ?></div>
-      <div class="tools d-none d-lg-flex">
-        <button class="chip" type="button" data-focus="q" aria-label="Search"><?= icon('search') ?></button>
-        <button class="chip" type="button" data-open="m-avail" aria-label="Product availability"><?= icon('bell') ?></button>
-        <button class="profile text-truncate" type="button" data-panel aria-expanded="false"><span class="avatar"><?= h(strtoupper(substr($_SESSION['admin_name'], 0, 1))) ?></span><?= h($_SESSION['admin_name']) ?><?= icon('chev', 'i sm') ?></button>
-      </div>
+      <button class="profile d-none d-lg-flex text-truncate" type="button" data-panel aria-expanded="false"><span class="avatar"><?= h(strtoupper(substr($_SESSION['admin_name'], 0, 1))) ?></span><?= h($_SESSION['admin_name']) ?><?= icon('chev', 'i sm') ?></button>
     </div>
 <?php
 }
 
 function admin_foot($lead = '', $after = '')
 {
-  $un = $GLOBALS['unavail'] ?? [];
 ?>
     <?php if ($lead): ?><p class="count-line"><?= h($lead) ?></p><?php endif; ?>
     <?= $after ?>
   </main>
 </div>
-<dialog id="m-avail">
-  <div class="dh"><h2>Product availability</h2><button class="x" type="button" data-close aria-label="Close">×</button></div>
-  <p class="dp">Review products currently hidden from sale.</p>
-  <?php if ($un): ?>
-    <ul class="dlist"><?php foreach ($un as $p): ?><li><?= h($p[2] . ' · ' . dims($p[5])) ?></li><?php endforeach; ?></ul>
-  <?php else: ?><p class="dp">All products in the catalog are available.</p><?php endif; ?>
-  <a class="bx prim wide" href="products.php<?= $un ? '?f=unavailable' : '' ?>">View product inventory</a>
-</dialog>
 <div class="settings" id="settings" role="dialog" aria-label="Settings" hidden>
   <p class="s-title">Appearance</p>
   <div class="seg" role="group" aria-label="Theme"><button type="button" data-theme-set="light">Light</button><button type="button" data-theme-set="dark">Dark</button></div>

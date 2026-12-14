@@ -81,7 +81,6 @@
   $$('[data-close]').forEach(function (b) { b.onclick = function () { b.closest('dialog').close(); }; });
   $$('[data-step]').forEach(function (b) { b.onclick = function () { price = Math.max(0, price + +b.dataset.step); showPrice(); }; });
   $$('[data-set]').forEach(function (b) { b.onclick = function () { $('#editAv').value = b.dataset.set; }; });
-  $$('[data-focus]').forEach(function (b) { b.onclick = function () { var i = document.getElementById(b.dataset.focus); if (i) i.focus(); }; });
 
   /* Save product / Add product */
   $$('form[data-post]').forEach(function (f) {
