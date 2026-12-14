@@ -112,7 +112,7 @@ include 'shared/header.php';
             <label for="email" class="form-label fw-semibold">Email address</label>
             <input class="form-control mb-3" id="email" name="email" value="<?= htmlspecialchars($old['email']) ?>" maxlength="100" type="email" autocomplete="email" placeholder="you@example.com" required>
             <label for="phone" class="form-label fw-semibold">Phone number <span class="text-muted fw-normal">(optional)</span></label>
-            <input class="form-control mb-3" id="phone" name="phone" value="<?= h($old['phone']) ?>" maxlength="20" type="tel" autocomplete="tel" placeholder="09xx xxx xxxx">
+            <input class="form-control mb-3" id="phone" name="phone" value="<?= h($old['phone']) ?>" maxlength="11" type="tel" autocomplete="tel" placeholder="+1 (xxx) xxx-xxxx">
             <label for="password" class="form-label fw-semibold">Password</label>
             <div class="input-group password">
               <input class="form-control" id="password" name="password" maxlength="72" type="password" autocomplete="new-password" placeholder="Create a password"

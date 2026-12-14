@@ -31,6 +31,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 $reviews = Database::connection()->query('SELECT * FROM public.fn_recent_reviews()')->fetchAll();
+$reviewCount = count($reviews);
 $eligible = is_logged_in() ? customer_transaction(function (PDO $db) {
     $stmt = $db->prepare('SELECT * FROM public.fn_reviewable_orders(?)');
     $stmt->execute([$_SESSION['customer_id']]);
@@ -86,20 +87,59 @@ include 'shared/header.php';
 <section id="reviews" class="reviews py-5">
   <div class="container-xxl px-4 px-xl-5">
 
-    <h2 class="font-display reviews-title mb-2">Product Reviews</h2>
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+      <h2 id="reviewsTitle" class="font-display reviews-title mb-0">Product Reviews</h2>
+      <?php if ($reviewCount > 1): ?>
+        <div id="reviewControls" class="d-flex gap-2 d-none">
+          <button type="button" class="btn btn-light px-3" data-bs-target="#reviewCarousel" data-bs-slide="prev" aria-label="Previous review">
+            <span aria-hidden="true">←</span> Previous
+          </button>
+          <button type="button" class="btn btn-light px-3" data-bs-target="#reviewCarousel" data-bs-slide="next" aria-label="Next review">
+            Next <span aria-hidden="true">→</span>
+          </button>
+        </div>
+      <?php endif; ?>
+    </div>
     <?php if (!empty($_SESSION['review_saved'])): unset($_SESSION['review_saved']); ?>
       <p class="alert alert-success" role="status">Thank you. Your review is published.</p>
     <?php endif; ?>
     <?php if ($error): ?><p class="alert alert-warning" role="alert"><?= h($error) ?></p><?php endif; ?>
-    <?php if (!$reviews): ?><p class="text-muted">No reviews yet.</p><?php endif; ?>
-    <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3 mb-4">
-      <?php foreach ($reviews as $review): ?>
-        <article class="col"><div class="border rounded-4 h-100 p-4">
-          <p class="text-break"><?= nl2br(h($review['body'])) ?></p>
-          <small class="text-muted">Verified purchase · <?= h($review['posted_on']) ?></small>
-        </div></article>
-      <?php endforeach; ?>
-    </div>
+    <?php if (!$reviews): ?>
+      <p class="text-muted">No reviews yet.</p>
+    <?php else: ?>
+      <div id="reviewCarousel" class="carousel slide mb-4" role="region" aria-labelledby="reviewsTitle">
+        <div class="carousel-inner" aria-live="polite">
+          <?php foreach ($reviews as $index => $review): ?>
+            <article class="bg-surface border rounded-4 p-4 p-md-5 mb-2">
+              <div class="d-flex flex-wrap justify-content-between gap-2 mb-3">
+                <span class="eyebrow text-dark-gold">Verified purchase</span>
+                <?php if ($reviewCount > 1): ?>
+                  <small class="text-muted">Review <?= $index + 1 ?> of <?= $reviewCount ?></small>
+                <?php endif; ?>
+              </div>
+              <blockquote class="fs-5 text-break"><?= nl2br(h($review['body'])) ?></blockquote>
+              <small class="text-muted"><?= h($review['posted_on']) ?></small>
+            </article>
+          <?php endforeach; ?>
+        </div>
+      </div>
+      <?php if ($reviewCount > 1): ?>
+        <script>
+          document.addEventListener('DOMContentLoaded', function () {
+            // Keep the full list readable if the Bootstrap bundle is unavailable.
+            if (!window.bootstrap?.Carousel) return;
+            const carousel = document.getElementById('reviewCarousel');
+            carousel.querySelectorAll('article').forEach(function (slide, index) {
+              slide.classList.add('carousel-item');
+              if (index === 0) slide.classList.add('active');
+            });
+            carousel.setAttribute('aria-roledescription', 'carousel');
+            new bootstrap.Carousel(carousel, { interval: false });
+            document.getElementById('reviewControls').classList.remove('d-none');
+          });
+        </script>
+      <?php endif; ?>
+    <?php endif; ?>
     <?php if (!is_logged_in()): ?>
       <a href="login.php" class="btn btn-gold">Sign in to leave a review</a>
     <?php elseif (!$eligible): ?>
