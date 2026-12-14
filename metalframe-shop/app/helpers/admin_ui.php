@@ -134,7 +134,8 @@ function order_dialog($o, $editable)
           <input type="hidden" name="order_id" value="<?= $id ?>">
           <?php if ($action === 'Shipped' || $correct): ?>
             <label>Courier tracking number
-              <input type="text" class="form-control mb-2" name="tracking" pattern="[a-zA-Z0-9][a-zA-Z0-9\-]{2,49}" maxlength="50" value="<?= h($o['tracking']) ?>" title="Enter 3–50 letters, digits or hyphens, starting with a letter or digit" required>
+              <input type="text" class="form-control mb-2" name="tracking" inputmode="numeric" pattern="[0-9]{3,50}" minlength="3" maxlength="50" value="<?= h($o['tracking']) ?>" title="Enter 3–50 digits only" required>
+              <small class="fw-normal" aria-live="polite">Use 3–50 digits only, including any leading zeros.</small>
             </label>
           <?php endif; ?>
           <button class="bx prim w-100" name="status" value="<?= $action ?>"><?= $correct ? 'Save tracking' : 'Mark as ' . $action ?></button>
@@ -162,6 +163,7 @@ function admin_head($page)
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" type="image/png" href="../assets/img/logo.png">
   <title><?= h($title) ?> | BLKBOX Studio</title>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">

@@ -60,7 +60,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
               'display_name' => $identity['display_name'], 'expires' => time() + 300]];
             header('Location: login.php');
           } else {
-            $_SESSION = ['notice' => 'You’re signed in. Your saved items are in your cart.', 'customer_id' => $identity['id'], 'customer_name' => $identity['display_name']];
+            $_SESSION = ['notice' => 'You’re signed in. Your saved items are in your cart.', 'customer_id' => $identity['id'], 'customer_seen' => time(), 'customer_name' => $identity['display_name']];
             header('Location: product.php');
           }
           exit;

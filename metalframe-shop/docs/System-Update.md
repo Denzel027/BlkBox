@@ -34,7 +34,7 @@ The catalog records price and availability for each frame and size combination. 
 | FR-06 Payment | Create or resume a sandbox payment, confirm the provider result on the server, reconcile uncertain results and permit another attempt after cancellation or failure. |
 | FR-07 Customer account | Show the owner’s profile, order history, delivery address, payment status and tracking number. Allow a paid customer to print or save an itemized receipt. |
 | FR-08 Administration | Display an overview, searchable and paginated orders, order details and a filtered CSV export. Allow administrators to add product variants and update prices and availability. |
-| FR-09 Dispatch | Offer a packing slip for paid orders. Permit only the next fulfillment step, require tracking for shipment, support corrections while Shipped and confirm delivery. |
+| FR-09 Dispatch | Offer a packing slip for paid orders. Permit only the next fulfillment step, require a 3–50 digit tracking number for shipment, support corrections while Shipped and confirm delivery. |
 | FR-10 Reviews | Permit one review of 10 to 1,000 characters per delivered order. Show the latest reviews in the gallery without publishing customer names. |
 | FR-11 Audit and reports | Let admins search recorded activity by order, actor, table or action. Show selected changes and delivered sales. Separate payment events from fulfillment events. |
 | FR-12 Assistance | Provide footer help, specific validation messages, payment recovery, an Edit cart control and links to contact the store. |
@@ -46,7 +46,7 @@ The catalog records price and availability for each frame and size combination. 
 | ID and quality | Implementation and verification criterion |
 |---|---|
 | NFR-01 Access control | PHP derives customer identity from the authenticated session. Ownership checks limit order, photo and receipt access. Admin routes require a verified second factor. The packing slip independently checks the order’s payment state. |
-| NFR-02 Authentication | Store password hashes, encrypt authenticator seeds and retain recovery codes as hashes. Throttle failed sign-ins. Expire pending verification after five minutes and verified admin sessions after 15 minutes of inactivity or eight hours in total. |
+| NFR-02 Authentication | Store password hashes, encrypt authenticator seeds and retain recovery codes as hashes. Throttle failed sign-ins. Expire pending verification after five minutes. End customer and admin sessions after 15 minutes of inactivity. Admin sessions also expire after eight hours in total. |
 | NFR-03 Data integrity | Use PDO parameters, database constraints, controlled procedures and transactions. Reject stale cart snapshots and cross-customer references. Preserve the agreed price after later catalog changes. |
 | NFR-04 Payment reliability | Match the local attempt, provider order, amount, USD currency and capture result. Permit at most one active or paid attempt per order. A retry must never create a second successful charge. |
 | NFR-05 Privacy | Store the image file privately. Check ownership before serving a photo. Omit payment details from packing slips. Exclude password hashes and private snapshots from the audit display. |

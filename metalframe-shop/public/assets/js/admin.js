@@ -18,6 +18,22 @@
     });
   });
 
+  // Reject a mixed paste as a whole so it cannot silently become a different waybill.
+  $$('input[name="tracking"]').forEach(function (field) {
+    var previous = field.value;
+    var hint = field.nextElementSibling;
+    var instructions = hint.textContent;
+    field.addEventListener('input', function () {
+      if (/[^0-9]/.test(field.value)) {
+        field.value = previous;
+        hint.textContent = 'Digits only. Letters, spaces and hyphens are not accepted.';
+      } else {
+        previous = field.value;
+        hint.textContent = instructions;
+      }
+    });
+  });
+
   /* Theme: light by default, remembered in this browser */
   function setTheme(t) {
     root.dataset.theme = t;

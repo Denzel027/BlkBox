@@ -1,10 +1,10 @@
 # BLKBOX Print LLC — Local testing guide
 
-Use this guide on each Windows computer with the current project and a full **PostgreSQL custom-format archive through migration 007**. Begin after obtaining the code and backup. These instructions cover local testing, including the admin packing slip. They do not create a backup or push code.
+Use this guide on each Windows computer with the current project and a full **PostgreSQL custom-format archive through migration 008**. Begin after obtaining the code and backup. These instructions cover local testing, including the admin packing slip. They do not create a backup or push code.
 
 ## What Denzel provides once
 
-- The matching project version, including `metalframe-shop/.env.example`, `database/setup`, `database/migrations`, `scripts`, the new admin packing page and the full `public/assets` directory.
+- The matching project version, including the blank `metalframe-shop/.env.example` from the setup ZIP, `database/setup`, `database/migrations`, `scripts`, the new admin packing page and the full `public/assets` directory.
 - A trusted full schema-and-data archive with owners, privileges, functions, sequences, schemas and triggers preserved. Use a sanitized test copy. Keep the backup private and outside the web root. Confirm which version the backup contains. The packing slip uses existing functions from the 007 database.
 - Fresh disposable test pictures. A database backup stores file references. It does **not** contain the uploaded images. For older thumbnails, copy only permitted test images to the private folder with their original filenames. The simpler test is a new customer, upload and order.
 - Give each person this guide. Each teammate supplies their own PostgreSQL passwords, admin login, MFA key, authenticator and sandbox app. Keep the real .env, payment secret, recovery codes and private customer files out of Git and group chat.
@@ -105,12 +105,14 @@ if ($LASTEXITCODE -ne 0) { throw 'Restore failed. Resolve the first error before
 
 ```sql
 SELECT current_database(), session_user, current_user;
-SELECT to_regprocedure('public.fn_audit_history(text,integer)') AS audit_007,
+SELECT EXISTS (SELECT FROM pg_constraint WHERE conrelid=to_regclass('public.orders')
+               AND conname='shipped_with_numeric_tracking') AS numeric_tracking_008,
+       to_regprocedure('public.fn_audit_history(text,integer)') AS audit_007,
        to_regprocedure('public.fn_my_orders(integer,integer,integer)') AS orders_006,
        to_regclass('public.payment') AS payment_005;
 ```
 
-All three objects should exist. With a complete archive, skip migrations 001–007, demo generation, the old schema file and any old admin password SQL. If the backup is demonstrably through 006 only, connect as maintenance following step 4, run 007 once, then return to this point. For earlier or uncertain versions, obtain a matching full archive. Replaying migrations over an existing schema can produce “already exists” errors.
+Expect true for numeric_tracking_008 and three non-null results. With a complete archive, skip migrations 001–008, demo generation, the old schema file and any old admin password SQL. If the backup is through 007 and numeric_tracking_008 is false, follow step 4 and run database/migrations/008_numeric_tracking.sql once as metalframe_maintenance. If the backup is through 006 only, run 007 first and then 008. Check the results again before continuing. For earlier or uncertain versions, obtain a matching full archive. Replaying migrations over an existing schema can produce “already exists” errors.
 
 5. As the provisioning user connected to the restored copy, run the entire `database/setup/02_verify_restore.sql`. This limits database connections to project roles and checks ownership, required routines and permissions. Expect a result with database name, orders, historical orders, paid orders and enrolled admins. Historical orders should be 1,000,000 for the full demo copy. New orders depend on the backup date.
 
@@ -203,11 +205,12 @@ Use separate browser profiles so customer and admin sessions do not replace each
 | Cancel in PayPal, then resume the same order from My orders | Same order number. No second order is needed. |
 | Approve as sandbox buyer | Payment confirmed. Match the capture and amount to seller activity. Save the customer receipt as PDF. |
 | Admin opens All orders → View → Print packing slip | A new tab opens print preview. Verify recipient, quantities and preparing admin. No price, payment identifier or customer photograph. |
-| Mark Processing. Try blank tracking. Enter a dummy waybill such as TEST-12345. | Blank tracking rejected. Shipped after valid entry. Customer sees tracking on refresh. |
+| Mark Processing. Try blank and mixed tracking. Enter a numeric test waybill such as 00123456789. | Only 3–50 digits accepted. Leading zeros preserved. Customer sees tracking on refresh. |
 | Correct tracking. Confirm Delivered for this demo order. | Updated tracking, one delivered sale and eligibility for a single review. |
 | Customer submits a 10–1,000 character review. Attempt a second review. | First published. Duplicate blocked. |
 | Admin opens the person icon → Audit log. Search # followed by the order ID. | Separate payment and fulfillment transitions. Verify the acting admin and database login. |
 | Try the slip URL from the customer window. Check Help, dark mode and logout. | No admin slip access. Help is in the footer. Theme persists. A guest cannot return to admin pages. |
+| Leave the customer tab idle for 15 minutes. | Sign-in is required again. Saved orders and cart items remain available after login. |
 
 ## 9. Run the photo cleanup worker
 

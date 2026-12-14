@@ -1,13 +1,22 @@
 <?php
 
-function start_session()
+const IDLE_SECONDS = 15 * 60;
+
+function start_session(bool $touch = true)
 {
     if (session_status() === PHP_SESSION_NONE) {
         session_set_cookie_params(['lifetime' => 0, 'httponly' => true, 'samesite' => 'Lax']);
         session_start();
-        if (isset($_SESSION['admin_id'])) {
-            $now = time();
-            if ($now - ($_SESSION['admin_seen'] ?? 0) >= 900 || $now - ($_SESSION['admin_since'] ?? 0) >= 28800) {
+        $now = time();
+        if (isset($_SESSION['customer_id'])) {
+            if ($now - ($_SESSION['customer_seen'] ?? 0) >= IDLE_SECONDS) {
+                $_SESSION = ['warning' => 'Your customer session expired after 15 minutes of inactivity. Sign in again to continue.'];
+                session_regenerate_id(true);
+            } elseif ($touch) {
+                $_SESSION['customer_seen'] = $now;
+            }
+        } elseif (isset($_SESSION['admin_id'])) {
+            if ($now - ($_SESSION['admin_seen'] ?? 0) >= IDLE_SECONDS || $now - ($_SESSION['admin_since'] ?? 0) >= 28800) {
                 $_SESSION = ['warning' => 'Your admin session expired. Sign in and verify your code again.'];
                 session_regenerate_id(true);
             } elseif (str_contains($_SERVER['SCRIPT_NAME'], '/admin/')) {

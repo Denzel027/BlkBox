@@ -1,6 +1,6 @@
 <?php
 require_once __DIR__ . '/../app/helpers/cart.php';
-start_session();
+start_session(false);
 
 if (!is_logged_in()) {
     http_response_code(403);

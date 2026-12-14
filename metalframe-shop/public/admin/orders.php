@@ -11,7 +11,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         try {
             if (in_array($status, ['Shipped','Tracking'], true)) {
-                $tracking = is_string($_POST['tracking'] ?? null) ? trim($_POST['tracking']) : '';
+                $tracking = is_string($_POST['tracking'] ?? null) ? $_POST['tracking'] : '';
+                if (!preg_match('/\A[0-9]{3,50}\z/', $tracking)) {
+                    throw new InvalidArgumentException('Enter a tracking number with 3–50 digits only. Omit letters, spaces and hyphens.');
+                }
                 $stmt = db()->prepare('CALL public.sp_ship_order(?, ?, ?)');
                 $stmt->execute([$id, $tracking, $status === 'Tracking' ? 'true' : 'false']);
                 $_SESSION['status_message'] = "Order #$id shipped. Tracking is visible in My orders.";
@@ -22,9 +25,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             header('Location: orders.php?' . http_build_query($_GET), true, 303);
             exit;
+        } catch (InvalidArgumentException $e) {
+            $error = $e->getMessage();
         } catch (PDOException $e) {
             $error = in_array($status, ['Shipped','Tracking'], true)
-                ? 'Check the order status and enter the tracking number using 3–50 letters, digits or hyphens. Start with a letter or digit.'
+                ? 'Refresh the order. Enter 3–50 digits only and confirm that the shipment can still be updated.'
                 : 'Refresh this order. Check payment and select the next fulfillment step.';
         }
     }

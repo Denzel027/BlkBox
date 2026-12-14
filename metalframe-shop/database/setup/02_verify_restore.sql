@@ -5,11 +5,13 @@ DO $$
 BEGIN
     IF (SELECT datdba FROM pg_database WHERE datname = current_database()) <> 'metalframe_owner'::regrole
        OR to_regclass('public.orders') IS NULL
+       OR NOT EXISTS (SELECT FROM pg_constraint WHERE conrelid=to_regclass('public.orders')
+                      AND conname='shipped_with_numeric_tracking')
        OR to_regprocedure('public.fn_audit_history(text,integer)') IS NULL
        OR to_regprocedure('public.fn_my_orders(integer,integer,integer)') IS NULL
        OR to_regprocedure('public.fn_fulfillment(integer)') IS NULL
        OR to_regprocedure('public.sp_consume_factor(integer,bigint,text)') IS NULL THEN
-        RAISE EXCEPTION 'Check the target database, owner and backup version. Expected a complete copy through 007.';
+        RAISE EXCEPTION 'Check the target database, owner and backup version. Expected a complete copy through 008.';
     END IF;
     EXECUTE format('REVOKE ALL ON DATABASE %I FROM PUBLIC', current_database());
     EXECUTE format('GRANT CONNECT ON DATABASE %I TO metalframe_maintenance, role_customer, role_admin, role_report, role_auth, role_worker', current_database());
