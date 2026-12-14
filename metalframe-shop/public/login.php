@@ -2,7 +2,16 @@
 require_once __DIR__ . '/../app/helpers/auth.php';
 require_once __DIR__ . '/../app/core/Database.php';
 require_once __DIR__ . '/../app/helpers/throttle.php';
+require_once __DIR__ . '/../app/helpers/admin_auth.php';
+require_once __DIR__ . '/../app/helpers/admin_factor.php';
 start_session();
+
+if (admin_logged_in()) { header('Location: admin/index.php'); exit; }
+if (isset($_SESSION['pending_admin']) && $_SESSION['pending_admin']['expires'] <= time()) {
+  unset($_SESSION['pending_admin']);
+  $_SESSION['warning'] = 'Verification timed out. Enter your password to start again.';
+}
+$pending = $_SESSION['pending_admin'] ?? null;
 
 if (is_logged_in()) {
   header('Location: product.php');
@@ -10,16 +19,17 @@ if (is_logged_in()) {
 }
 
 $error = '';
-$email = '';
+$email = $_SESSION['new_customer'] ?? '';
+unset($_SESSION['new_customer']);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-  $email = strtolower(trim($_POST['email'] ?? ''));
-  $password = $_POST['password'] ?? '';
+  $email = strtolower(trim(is_string($_POST['email'] ?? null) ? $_POST['email'] : ''));
+  $password = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
 
   if (!csrf_valid($_POST['csrf'] ?? '')) {
     $error = 'Your session expired. Please try again.';
   } else {
-    $account = throttle_key('account', $email);
+    $account = $pending ? throttle_key('admin-factor', (string)$pending['id']) : throttle_key('account', $email);
     $source = throttle_key('source', $_SERVER['REMOTE_ADDR'] ?? '');
 
     try {
@@ -27,23 +37,38 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
       if (!login_allowed($db, $source, LOGIN_SOURCE_LIMIT) || !login_allowed($db, $account, LOGIN_ACCOUNT_LIMIT)) {
         $error = 'Unable to log in right now. Please wait a minute and try again.';
-      } else {
-        $stmt = $db->prepare('SELECT customer_id, fname, lname, email, password_hash FROM public.fn_get_login_customer(:email)');
-        $stmt->execute([':email' => $email]);
-        $customer = $stmt->fetch();
-
-        if ($customer && password_verify($password, $customer['password_hash'])) {
+      } elseif ($pending) {
+        if (verify_admin_factor($db, $pending['id'], trim(is_string($_POST['code'] ?? null) ? $_POST['code'] : ''))) {
           login_succeeded($db, $account, $source);
           session_regenerate_id(true);
-          $_SESSION['customer_id'] = $customer['customer_id'];
-          $_SESSION['customer_name'] = $customer['fname'];
-          header('Location: product.php');
+          $_SESSION = ['admin_id' => $pending['id'], 'admin_name' => $pending['display_name'], 'mfa_verified' => true, 'admin_since' => time(), 'admin_seen' => time()];
+          header('Location: admin/index.php');
           exit;
         }
-        $error = 'Incorrect email or password.';
+        $error = 'That code didn’t work. Use the latest authenticator code or an unused recovery code.';
+      } else {
+        $stmt = $db->prepare('SELECT * FROM public.fn_login_identity(?)');
+        $stmt->execute([$email]);
+        $matches = $stmt->fetchAll();
+        $identity = count($matches) === 1 ? $matches[0] : null;
+        $hash = $identity['password_hash'] ?? '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2uheWG/igi.';
+        if (password_verify($password, $hash) && $identity) {
+          login_succeeded($db, $account, $source);
+          session_regenerate_id(true);
+          if ($identity['kind'] === 'admin') {
+            $_SESSION = ['pending_admin' => ['id' => (int)$identity['id'],
+              'display_name' => $identity['display_name'], 'expires' => time() + 300]];
+            header('Location: login.php');
+          } else {
+            $_SESSION = ['notice' => 'You’re signed in. Your saved items are in your cart.', 'customer_id' => $identity['id'], 'customer_name' => $identity['display_name']];
+            header('Location: product.php');
+          }
+          exit;
+        }
+        $error = 'Incorrect email, username, or password.';
       }
     } catch (Throwable $e) {
-      error_log('Customer login failed: ' . $e->getMessage());
+      error_log('Login failed: ' . $e->getMessage());
       http_response_code(503);
       $error = 'Login is temporarily unavailable. Please try again later.';
     }
@@ -73,12 +98,14 @@ include 'shared/header.php';
               <div class="form-error mb-3" role="alert">
                 <p class="small mb-0"><?= h($error) ?></p>
               </div>
-            <?php elseif (isset($_GET['registered'])): ?>
-              <p class="small text-muted mb-3" role="status">Account created. You can log in now.</p>
             <?php endif; ?>
 
-            <label for="email" class="form-label fw-semibold">Email address</label>
-            <input class="form-control mb-3" id="email" name="email" value="<?= h($email) ?>" type="email" autocomplete="username" placeholder="you@example.com" required>
+            <?php if ($pending): ?>
+            <label for="code">Authenticator or recovery code</label>
+            <input class="form-control mb-3" id="code" name="code" autocomplete="one-time-code" required autofocus>
+            <?php else: ?>
+            <label for="email" class="form-label fw-semibold">Email or username</label>
+            <input class="form-control mb-3" id="email" name="email" value="<?= h($email) ?>" type="text" autocomplete="username" placeholder="Email or username" required>
 
             <label for="password" class="form-label fw-semibold">Password</label>
             <div class="input-group password mb-3">
@@ -86,9 +113,14 @@ include 'shared/header.php';
               <button class="btn btn-light" type="button" aria-controls="password" aria-pressed="false">Show</button>
             </div>
 
+            <?php endif; ?>
             <button class="btn btn-dark w-100 mb-3" type="submit">Login</button>
           </form>
+          <?php if ($pending): ?>
+          <form method="post" action="logout.php"><input type="hidden" name="csrf" value="<?= h(csrf_token()) ?>"><button class="btn" type="submit">Use another account</button></form>
+          <?php else: ?>
           <p class="small mb-0">New to BLKBOX? <a href="create-account.php" class="fw-bold">Create Account</a></p>
+          <?php endif; ?>
         </div>
       </div>
     </div>

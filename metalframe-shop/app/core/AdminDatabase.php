@@ -1,5 +1,4 @@
 <?php
-// Admin-only connection (role_admin). Reads DB_ADMIN_USER / DB_ADMIN_PASS from .env.
 class AdminDatabase
 {
     private static ?PDO $pdo = null;

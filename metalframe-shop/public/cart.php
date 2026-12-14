@@ -1,5 +1,5 @@
 <?php
-require_once __DIR__ . '/../app/helpers/cart.php';
+require_once __DIR__ . '/../app/helpers/payment.php';
 start_session();
 
 $ajax = ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'fetch';
@@ -19,8 +19,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $error = 'Your session expired. Please refresh the page and try again.';
     $status = 400;
   } else {
+    $qty = filter_var($_POST['qty'] ?? ($action === 'add' ? 1 : null), FILTER_VALIDATE_INT);
+    $minimum = $action === 'update' ? 0 : 1;
     try {
-      if ($action === 'add' && upload_too_large($_FILES['photo'] ?? null)) {
+      if (!in_array($action, ['add','update','remove'], true)) {
+        $error = 'Unknown cart action.';
+        $status = 400;
+      } elseif ($action !== 'remove' && ($qty === false || $qty < $minimum || $qty > MAX_QTY)) {
+        $error = "Enter a whole quantity between $minimum and " . MAX_QTY . '.';
+        $status = 422;
+      } elseif ($action === 'add' && upload_too_large($_FILES['photo'] ?? null)) {
         $error = UPLOAD_TOO_LARGE;
         $status = 413;
       } elseif ($action === 'add') {
@@ -30,20 +38,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
           $status = 422;
         } else {
           try {
-            $qty = max(1, min(MAX_QTY, (int) ($_POST['qty'] ?? 1)));
-            cart_add((int) ($_POST['product_id'] ?? 0), $qty, $name);
+            $added = cart_add((int) ($_POST['product_id'] ?? 0), $qty, $name);
           } catch (Exception $e) {
             unlink(upload_dir() . '/' . $name);
             throw $e;
           }
         }
       } elseif ($action === 'update') {
-        cart_update((int) ($_POST['cart_item_id'] ?? 0), (int) ($_POST['qty'] ?? 0));
+        cart_update((int) ($_POST['cart_item_id'] ?? 0), $qty);
       } elseif ($action === 'remove') {
         cart_remove((int) ($_POST['cart_item_id'] ?? 0));
       }
     } catch (Exception $e) {
-      $error = 'Something went wrong. Please try again.';
+      $error = 'We couldn’t update that print. Refresh your cart and check its size and availability.';
       $status = 500;
     }
   }
@@ -55,12 +62,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       'ok'      => $error === '',
       'message' => $error === '' ? 'Added to cart.' : $error,
       'count'   => cart_count(),
+      'item'    => $added ?? null,
       'login'   => $status === 401,
     ]);
     exit;
   }
   if ($error === '') {
-    header('Location: cart.php');
+    $_SESSION['notice'] = $action === 'remove' || $qty === 0 ? 'Print removed from your cart.' : 'Cart updated. Check the new total before checkout.';
+    header('Location: cart.php', true, 303);
     exit;
   }
 }
@@ -72,6 +81,7 @@ if (!is_logged_in()) {
 
 $title = 'Cart';
 $items = cart_items();
+$unpaid = payment_orders();
 include 'shared/header.php';
 ?>
 
@@ -91,6 +101,18 @@ include 'shared/header.php';
         <div class="alert alert-danger" role="alert"><?= h($error) ?></div>
       <?php endif; ?>
 
+      <?php if ($unpaid): ?>
+        <section class="mb-4">
+          <h2 class="h4">Orders awaiting payment</h2>
+          <?php foreach ($unpaid as $pending): ?>
+            <div class="d-flex align-items-center flex-wrap gap-3 border-bottom py-3">
+              <strong>Order #<?= (int)$pending['order_id'] ?></strong>
+              <span><?= money($pending['total']) ?> USD · <?= h($pending['payment_status']) ?></span>
+              <a class="btn btn-gold ms-sm-auto" href="checkout.php?pay=<?= (int)$pending['order_id'] ?>">Resume payment</a>
+            </div>
+          <?php endforeach; ?>
+        </section>
+      <?php endif; ?>
       <?php if (!$items): ?>
         <p class="fs-5 text-muted">Your cart is empty.</p>
         <a href="product.php" class="btn btn-gold">Browse products</a>
@@ -110,21 +132,24 @@ include 'shared/header.php';
               <?php foreach ($items as $item): ?>
                 <tr>
                   <td>
-                    <div class="d-flex align-items-center gap-3">
+                    <div class="d-flex flex-column flex-md-row align-items-center gap-3">
                       <img src="photo.php?id=<?= (int) $item['photo_id'] ?>" alt="" width="64" height="64" style="object-fit:cover">
                       <div>
                         <strong><?= h($item['frame_name']) ?> Metal Panel</strong><br>
                         <span class="text-muted"><?= h($item['size_label']) ?> in</span>
+                        <?php if (count($items) > 1): ?>
+                          <a class="d-block mt-2" href="checkout.php?item=<?= (int)$item['cart_item_id'] ?>">Checkout this print</a>
+                        <?php endif; ?>
                       </div>
                     </div>
                   </td>
                   <td><?= money($item['unit_price']) ?></td>
                   <td>
-                    <form method="post" action="cart.php" class="d-flex gap-2">
+                    <form method="post" action="cart.php" class="d-flex flex-column flex-md-row gap-2">
                       <input type="hidden" name="csrf" value="<?= h(csrf_token()) ?>">
                       <input type="hidden" name="action" value="update">
                       <input type="hidden" name="cart_item_id" value="<?= (int) $item['cart_item_id'] ?>">
-                      <input type="number" name="qty" class="form-control" min="0" max="<?= MAX_QTY ?>" value="<?= (int) $item['quantity'] ?>" aria-label="Quantity">
+                      <input type="number" name="qty" style="min-width:5rem" class="form-control" min="0" max="<?= MAX_QTY ?>" value="<?= (int) $item['quantity'] ?>" aria-label="Quantity">
                       <button class="btn btn-light border" type="submit">Update</button>
                     </form>
                   </td>
@@ -151,7 +176,7 @@ include 'shared/header.php';
         </div>
         <div class="d-flex flex-wrap gap-3 mt-3">
           <a href="product.php" class="btn btn-light border">Keep shopping</a>
-          <button type="button" class="btn btn-dark" disabled>Checkout (coming soon)</button>
+          <a class="btn btn-dark" href="checkout.php"><?= count($items) > 1 ? 'Checkout all prints' : 'Checkout' ?></a>
         </div>
       <?php endif; ?>
 

@@ -3,8 +3,17 @@
 function start_session()
 {
     if (session_status() === PHP_SESSION_NONE) {
-        session_set_cookie_params(['httponly' => true, 'samesite' => 'Lax']);
+        session_set_cookie_params(['lifetime' => 0, 'httponly' => true, 'samesite' => 'Lax']);
         session_start();
+        if (isset($_SESSION['admin_id'])) {
+            $now = time();
+            if ($now - ($_SESSION['admin_seen'] ?? 0) >= 900 || $now - ($_SESSION['admin_since'] ?? 0) >= 28800) {
+                $_SESSION = ['warning' => 'Your admin session expired. Sign in and verify your code again.'];
+                session_regenerate_id(true);
+            } elseif (str_contains($_SERVER['SCRIPT_NAME'], '/admin/')) {
+                $_SESSION['admin_seen'] = $now;
+            }
+        }
     }
 }
 
@@ -25,7 +34,7 @@ function csrf_token()
 function csrf_valid($token)
 {
     start_session();
-    return isset($_SESSION['csrf']) && hash_equals($_SESSION['csrf'], (string) $token);
+    return is_string($token) && isset($_SESSION['csrf']) && hash_equals($_SESSION['csrf'], (string) $token);
 }
 
 function is_logged_in()

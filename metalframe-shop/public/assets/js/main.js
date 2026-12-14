@@ -7,7 +7,11 @@
   function applyTheme(toggle) {
     var dark = theme === 'dark' || (theme !== 'light' && system.matches);
     root.dataset.bsTheme = dark ? 'dark' : 'light';
-    if (toggle) toggle.setAttribute('aria-pressed', String(dark));
+    if (!toggle) return;
+    toggle.setAttribute('aria-pressed', String(dark));
+    toggle.title = dark ? 'Switch to light mode' : 'Switch to dark mode';
+    toggle.querySelector('[data-moon]').classList.toggle('d-none', dark);
+    toggle.querySelector('[data-sun]').classList.toggle('d-none', !dark);
   }
 
   applyTheme();
@@ -36,28 +40,6 @@
         input.type = hidden ? 'text' : 'password';
         button.textContent = hidden ? 'Hide' : 'Show';
         button.setAttribute('aria-pressed', String(hidden));
-      };
-    });
-
-    document.querySelectorAll('.review-form').forEach(function (form) {
-      var field = form.querySelector('textarea');
-      var button = form.querySelector('button[type="submit"]');
-      var status = form.querySelector('[role="status"]');
-      function say(message) { status.textContent = message; status.hidden = false; }
-      form.onsubmit = function (event) {
-        event.preventDefault();
-        if (field.value.trim().length < 10) { say('Please write at least 10 characters.'); return; }
-        button.disabled = true;
-        fetch('reviews.php', {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: { 'X-Requested-With': 'fetch', 'Accept': 'application/json' },
-          body: new URLSearchParams({ csrf: form.dataset.csrf, review: field.value })
-        })
-          .then(function (r) { return r.json(); })
-          .then(function (d) { say(d.message); if (d.ok) field.value = ''; })
-          .catch(function () { say('Could not send your review. Please try again.'); })
-          .finally(function () { button.disabled = false; });
       };
     });
 

@@ -14,30 +14,34 @@ $combos = count($frames) * count($sizes);
 $f = $_GET['f'] ?? 'all';
 
 admin_head('products');
+if (!empty($_SESSION['inventory_saved'])) {
+  unset($_SESSION['inventory_saved']);
+  echo '<p role="status" class="alert alert-success">Product saved. The storefront now reflects the change.</p>';
+}
 ?>
     <div class="ptabs d-flex"><a class="bx tint d-none d-lg-inline-flex" href="products.php">Products</a>
       <button class="bx prim ms-lg-auto flex-grow-1 flex-lg-grow-0" type="button" data-open="m-add">+ Add product</button></div>
-    <div class="tiles3">
-      <div class="tile tot"><b><?= count($cat) ?></b><span>Products</span></div>
-      <div class="tile shipped"><b><?= $avail ?></b><span>Available</span></div>
-      <div class="tile pending"><b><?= count($cat) - $avail ?></b><span>Unavailable</span></div>
+    <div class="tiles3 row row-cols-2 row-cols-sm-3 g-2">
+      <div class="col"><div class="tile h-100 tot"><b><?= count($cat) ?></b><span>Products</span></div></div>
+      <div class="col"><div class="tile h-100 shipped"><b><?= $avail ?></b><span>Available</span></div></div>
+      <div class="col"><div class="tile h-100 pending"><b><?= count($cat) - $avail ?></b><span>Unavailable</span></div></div>
     </div>
     <div class="searchrow d-flex flex-column flex-lg-row align-items-stretch align-items-lg-center justify-content-between">
       <div class="search"><?= icon('search') ?><input id="q" type="search" placeholder="Search by product ID, frame or size" aria-label="Search products" autocomplete="off"></div>
-      <div class="fbtns"><button class="bx" type="button" data-f="all">All products</button><button class="bx" type="button" data-f="available">Available</button><button class="bx" type="button" data-f="unavailable">Unavailable</button></div>
+      <div class="fbtns flex-wrap"><button class="bx" type="button" data-f="all">All products</button><button class="bx" type="button" data-f="available">Available</button><button class="bx" type="button" data-f="unavailable">Unavailable</button></div>
     </div>
     <p class="matching" id="count"></p>
     <div class="tbl">
       <div class="phead row g-0 d-none d-lg-flex"><span class="col-lg-1">Product ID</span><span class="col-lg-3">Frame type</span><span class="col-lg-2">Size</span><span class="col-lg-2">Price</span><span class="col-lg-2 text-center">Status</span><span class="col-lg-2">Action</span></div>
       <?php foreach ($cat as $p): $ok = isav($p[7]); $sz = dims($p[5]);
         $edit = json_encode(['id' => $p[0], 'name' => $p[2] . ' · ' . $sz, 'price' => (float) $p[6], 'available' => $ok ? 1 : 0]); ?>
-        <div class="prow row g-0 align-items-center" data-prow data-id="<?= (int) $p[0] ?>" data-av="<?= $ok ? 'available' : 'unavailable' ?>" data-s="<?= h(strtolower($p[0] . ' ' . $p[2] . ' ' . $p[3] . ' ' . $sz . ' ' . str_replace(' × ', 'x', $sz))) ?>">
+        <div class="prow py-3 py-lg-1 row g-0 align-items-center" data-prow data-id="<?= (int) $p[0] ?>" data-av="<?= $ok ? 'available' : 'unavailable' ?>" data-s="<?= h(strtolower($p[0] . ' ' . $p[2] . ' ' . $p[3] . ' ' . $sz . ' ' . str_replace(' × ', 'x', $sz))) ?>">
           <span class="d-none d-lg-block col-lg-1"><?= (int) $p[0] ?></span>
           <span class="p-fr d-none d-lg-block col-lg-3"><b><?= h($p[2]) ?></b><small><?= h($p[3]) ?></small></span>
           <span class="d-none d-lg-block col-lg-2"><?= h($sz) ?></span>
           <span class="p-m1 d-lg-none col-8"><?= h($p[2] . ' · ' . $sz) ?></span><b class="p-pr col-4 col-lg-2 text-end text-lg-start"><?= h(money($p[6])) ?></b><span class="p-m2 d-lg-none col-12">ID <?= (int) $p[0] ?> · <?= h($p[3]) ?></span>
           <span class="c-st col-12 col-lg-2 d-flex justify-content-between justify-content-lg-center align-items-center"><em class="d-lg-none">Status</em><span class="pill <?= $ok ? 'shipped' : 'pending' ?>"><?= $ok ? 'Available' : 'Unavailable' ?></span></span>
-          <span class="p-ac col-12 col-lg-2"><button class="bx" type="button" data-open="m-edit" data-edit="<?= htmlspecialchars($edit, ENT_QUOTES) ?>">Edit product</button></span>
+          <span class="p-ac mt-2 mt-lg-0 col-12 col-lg-2"><button class="bx" type="button" data-open="m-edit" data-edit="<?= htmlspecialchars($edit, ENT_QUOTES) ?>">Edit product</button></span>
         </div>
       <?php endforeach; ?>
     </div>

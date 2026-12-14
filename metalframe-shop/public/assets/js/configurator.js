@@ -6,7 +6,7 @@
   if (!canvas) return;
   var ctx = canvas.getContext('2d'), W = canvas.width, H = canvas.height;
   var sizes = document.querySelectorAll('input[name=size]');
-  var NOTE = 'Apply your crop to add this print to your cart.';
+  var NOTE = 'Choose an image and apply the crop before continuing.';
   var file = get('fileInput'), add = get('addToCart');
   var img = new Image();
   var f = {}, x, y, base, scale, last, applied = false;
@@ -25,7 +25,7 @@
   function draw() {
     var gold = getComputedStyle(canvas).getPropertyValue('--gold').trim() || '#fb0';
     ctx.clearRect(0, 0, W, H);
-    if (img.width) {
+    if (img.naturalWidth) {
       x = Math.min(f.x, Math.max(f.x + f.w - img.width * scale, x));
       y = Math.min(f.y, Math.max(f.y + f.h - img.height * scale, y));
       ctx.drawImage(img, x, y, img.width * scale, img.height * scale);
@@ -47,17 +47,22 @@
   }
 
 
+  function invalidateCrop() {
+    applied = false;
+    show(img.src);
+    get('cartNote').className = 'mt-3';
+    get('cartNote').textContent = NOTE;
+  }
+
   function reset() {
-    if (img.width) {
+    if (img.naturalWidth) {
       base = scale = Math.max(f.w / img.width, f.h / img.height);
       x = f.x + (f.w - img.width * scale) / 2;
       y = f.y + (f.h - img.height * scale) / 2;
       zoom.value = 100;
       get('zoomValue').textContent = '100%';
     }
-    applied = false;
-    show(img.src);
-    get('cartNote').textContent = NOTE;
+    invalidateCrop();
     draw();
   }
 
@@ -92,7 +97,15 @@
 
 
   if (file) file.onchange = function () {
-    if (this.files[0]) img.src = URL.createObjectURL(this.files[0]);
+    if (!this.files[0]) return;
+    applied = false;
+    zoom.disabled = get('resetCrop').disabled = get('applyCrop').disabled = true;
+    show('');
+    if (img.src) URL.revokeObjectURL(img.src);
+    img.src = URL.createObjectURL(this.files[0]);
+  };
+  img.onerror = function () {
+    get('cartNote').textContent = 'Choose a readable JPG, PNG or WebP photo.';
   };
   img.onload = function () {
     zoom.disabled = get('resetCrop').disabled = get('applyCrop').disabled = false;
@@ -106,10 +119,11 @@
   };
   canvas.onpointermove = function (e) {
     if (!last) return;
-    if (!img.width) return;
+    if (!img.naturalWidth) return;
     x += (e.clientX - last.clientX) * W / canvas.clientWidth;
     y += (e.clientY - last.clientY) * H / canvas.clientHeight;
     last = e;
+    if (applied) invalidateCrop();
     draw();
   };
   canvas.onlostpointercapture = function () { last = null; };
@@ -120,6 +134,7 @@
     x = cx - (cx - x) * next / scale;
     y = cy - (cy - y) * next / scale;
     scale = next;
+    if (applied) invalidateCrop();
     get('zoomValue').textContent = zoom.value + '%';
     draw();
   };
@@ -132,23 +147,28 @@
       f.w / scale, f.h / scale, 0, 0, result.width, result.height);
     show(result.toDataURL('image/jpeg', 0.92));
     applied = true;
-    get('cartNote').textContent = 'Crop applied. You can now add this print to your cart.';
+    get('cartNote').className = 'mt-3';
+    get('cartNote').textContent = 'Crop applied. Checkout buys just this print. Your other cart items stay saved.';
   };
 
-  if (add) add.onclick = function () {
-    var btn = this, note = get('cartNote');
-    if (!applied) { note.textContent = NOTE; return; }
-    btn.disabled = true;
+  var order = get('orderBtn');
+  function submitPrint(checkout) {
+    var note = get('cartNote');
+    if (!applied) { note.className = 'alert alert-warning mt-3'; note.textContent = NOTE; return; }
+    var productId = product(pick('size')).id;
+    note.className = 'mt-3';
+    note.textContent = 'Saving your print…';
+    order.disabled = add.disabled = true;
     result.toBlob(function (blob) {
-      if (blob.size > 8 * 1024 * 1024) {
+      if (!blob || blob.size > 8 * 1024 * 1024) {
         note.textContent = 'Your image is too large. The limit is 8 MB.';
-        btn.disabled = false;
+        order.disabled = add.disabled = false;
         return;
       }
       var data = new FormData();
       data.append('action', 'add');
-      data.append('csrf', btn.dataset.csrf);
-      data.append('product_id', product(pick('size')).id);
+      data.append('csrf', add.dataset.csrf);
+      data.append('product_id', productId);
       data.append('qty', 1);
       data.append('photo', blob, 'print.jpg');
       fetch('cart.php', {
@@ -160,19 +180,20 @@
         .then(function (r) { return r.json(); })
         .then(function (d) {
           if (d.login) { window.location = 'login.php'; return; }
+          if (d.ok && checkout) { window.location = 'checkout.php?item=' + d.item; return; }
+          note.className = 'alert mt-3 ' + (d.ok ? 'alert-success' : 'alert-warning');
           note.textContent = d.ok
             ? 'Added to cart: ' + get('selName').textContent + ' · ' + get('selSize').textContent + '. (' + d.count + ' in cart)'
             : d.message;
           var badge = get('cartCount');
           if (badge) { badge.textContent = d.count; badge.hidden = !d.count; }
         })
-        .catch(function () { note.textContent = 'Could not add to cart. Please try again.'; })
-        .finally(function () { btn.disabled = false; });
+        .catch(function () { note.textContent = 'Connection interrupted. Check your cart before trying again.'; })
+        .finally(function () { order.disabled = add.disabled = false; });
     }, 'image/jpeg', 0.92);
-  };
-  get('orderBtn').onclick = function () {
-    get('cartNote').textContent = 'Order clicked. Checkout is not connected yet.';
-  };
+  }
+  if (add) add.onclick = function () { submitPrint(false); };
+  if (order) order.onclick = function () { submitPrint(true); };
 
   window.addEventListener('resize', update);
   update();

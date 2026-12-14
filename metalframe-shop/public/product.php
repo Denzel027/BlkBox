@@ -157,11 +157,11 @@ include 'shared/header.php';
 
             <?php if (is_logged_in()): ?>
               <button type="button" class="btn btn-dark btn-18 w-100 mb-3" id="addToCart" data-csrf="<?= h(csrf_token()) ?>">Add to Cart</button>
+            <button type="button" class="btn btn-gold btn-18 w-100" id="orderBtn">Checkout</button>
             <?php else: ?>
               <a class="btn btn-dark btn-18 w-100 mb-3" href="login.php">Log in to add to cart</a>
             <?php endif; ?>
-            <button type="button" class="btn btn-muted btn-18 w-100" id="orderBtn">Order</button>
-            <p class="fs-6 text-muted mt-3 mb-0" id="cartNote" aria-live="polite"><?= is_logged_in() ? 'Apply your crop to add this print to your cart.' : 'Log in first, then upload and crop your image.' ?></p>
+            <p class="fs-6 text-muted mt-3 mb-0" id="cartNote" aria-live="polite"><?= is_logged_in() ? 'Apply your crop first. Checkout buys only this print.' : 'Log in first, then upload and crop your image.' ?></p>
           </div>
         </div>
 

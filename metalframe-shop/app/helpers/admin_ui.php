@@ -4,22 +4,34 @@ require_once __DIR__ . '/../core/AdminDatabase.php';
 require_admin();
 date_default_timezone_set('Asia/Manila');
 
-const EXPORT_DATE = 'Dec 12, 2026'; // when blkbox_db.sql was exported
+function db(): PDO
+{
+  return AdminDatabase::connection((int) $_SESSION['admin_id']);
+}
 
-function db()
+function q($sql, $params = []): array
 {
-  static $d = false;
-  if ($d === false) {
-    try { $d = AdminDatabase::connection((int) $_SESSION['admin_id']); } catch (Throwable $e) { $d = null; $GLOBALS['dberr'] = $e->getMessage(); }
+  $stmt = db()->prepare($sql);
+  $stmt->execute($params);
+  return $stmt->fetchAll();
+}
+
+set_exception_handler(function (Throwable $error) {
+  error_log('Admin request failed: ' . $error->getMessage());
+  if (!headers_sent()) http_response_code(503);
+  $message = match ((string)$error->getCode()) {
+    '42883' => 'A database function is missing. Check the dashboard migrations.',
+    '42501' => 'The dashboard database account lacks permission.',
+    default => 'Dashboard data is unavailable. Check the database connection and server log.'
+  };
+  if (basename($_SERVER['SCRIPT_NAME']) === 'product_action.php') {
+    echo json_encode(['ok' => false, 'msg' => $message]);
+  } else {
+    echo '<p class="notice" role="alert">' . h($message) . '</p>';
+    echo '<form method="post" action="../logout.php"><input type="hidden" name="csrf" value="' . h(csrf_token()) . '"><button>Log out</button></form>';
   }
-  return $d;
-}
-function q($sql, $p = [])
-{
-  $d = db();
-  if (!$d) return null;
-  try { $s = $d->prepare($sql); $s->execute($p); return $s->fetchAll(); } catch (Throwable $e) { return null; }
-}
+});
+
 function money($v) { $v = (float) $v; return '$' . number_format($v, $v == floor($v) ? 0 : 2); }
 function dims($s) { preg_match_all('/\d+/', (string) $s, $m); return $m[0] ? implode(' × ', $m[0]) : (string) $s; }
 function tone($s) { return ['Pending' => 'pending', 'Processing' => 'processing', 'Shipped' => 'shipped', 'Delivered' => 'shipped'][$s] ?? 'cancelled'; }
@@ -30,38 +42,115 @@ function catalog()   // [product_id, frame_type_id, frame, material, size_id, si
 {
   static $c = false;
   if ($c === false) {
-    $r = q('SELECT * FROM public.fn_get_catalog(NULL, NULL, NULL, NULL, TRUE)');
-    $c = $r === null ? [] : array_map('array_values', $r);
+    $c = array_map('array_values', q('SELECT * FROM public.fn_get_catalog(NULL, NULL, NULL, NULL, TRUE)'));
   }
   return $c;
 }
 function order_view($r)  // $r = [order_id, customer_id, order_date, status, total]
 {
-  $d = q('SELECT frame_name, size_label, quantity FROM public.fn_get_order_details(:i)', [':i' => $r[0]]) ?? [];
+  $d = q('SELECT frame_name, size_label, quantity, line_total FROM public.fn_get_order_details(:i)', [':i' => $r[0]]) ?? [];
+  $payment = q('SELECT * FROM public.fn_fulfillment(?)', [$r[0]])[0];
   $more = count($d) > 1 ? ' +' . (count($d) - 1) . ' more' : '';
-  return ['id' => $r[0], 'cust' => $r[1], 'status' => $r[3], 'total' => $r[4],
+  return ['items' => $d, 'tracking' => $payment['tracking_number'], 'address' => $payment['address'], 'payment' => $payment['payment_status'], 'capture' => $payment['capture_id'], 'id' => $r[0], 'cust' => $r[1], 'status' => $r[3], 'total' => $r[4],
           'print' => $d ? $d[0]['frame_name'] . ' · ' . dims($d[0]['size_label']) . $more : '—',
           'qty' => array_sum(array_column($d, 'quantity'))];
 }
-function order_table($orders)
+function order_table($orders, $editable = false)
 {
-  echo '<div class="tbl"><div class="ohead row g-0 d-none d-lg-flex"><span class="col-lg-1">Order ID</span><span class="col-lg-2">Customer</span><span class="col-lg-5">Print / size</span><span class="col-lg-1">Qty</span><span class="col-lg-1">Total</span><span class="col-lg-2 text-center">Status</span></div>';
-  foreach ($orders as $o) {
-    echo '<div class="orow row g-0 align-items-center">'
-       . '<b class="col-6 col-lg-1 order-1 order-lg-0">#' . (int) $o['id'] . '</b>'
-       . '<span class="c-cu col-12 col-lg-2 order-3 order-lg-0">Customer #' . (int) $o['cust'] . '</span>'
-       . '<span class="c-pr col-12 col-lg-5 order-4 order-lg-0">' . h($o['print']) . '<i class="d-lg-none"> · Qty ' . (int) $o['qty'] . '</i></span>'
-       . '<span class="col-lg-1 d-none d-lg-block order-lg-0">' . (int) $o['qty'] . '</span>'
-       . '<b class="col-6 col-lg-1 order-2 order-lg-0 text-end text-lg-start">' . h(money($o['total'])) . '</b>'
-       . '<span class="c-st col-12 col-lg-2 order-5 order-lg-0 d-flex justify-content-between justify-content-lg-center align-items-center"><em class="d-lg-none">Status</em><span class="pill ' . tone($o['status']) . '">' . h($o['status']) . '</span></span></div>';
-  }
-  if (!$orders) echo '<p class="empty">No orders match.</p>';
-  echo '</div>';
+  ?>
+  <div class="tbl">
+    <div class="ohead row g-0 d-none d-lg-flex px-2">
+      <span class="col-2">Order ID</span><span class="col-2">Customer</span>
+      <span class="col-3">Print / size</span><span class="col-2 text-end">Total</span>
+      <span class="col-2 text-center">Status</span><span class="col-1 text-end">Details</span>
+    </div>
+    <?php foreach ($orders as $o): $id = (int)$o['id']; ?>
+      <div class="orow row g-0 px-2 py-3 py-lg-2 align-items-center">
+        <b class="col-6 col-lg-2">#<?= $id ?></b>
+        <span class="col-6 col-lg-2 text-end text-lg-start">Customer #<?= (int)$o['cust'] ?>
+          <?php if ($o['payment'] !== 'Historical'): ?>
+            <small class="d-block muted m-0">Payment · <?= h($o['payment']) ?></small>
+          <?php endif; ?>
+        </span>
+        <span class="col-8 col-lg-3 my-2 my-lg-0 text-break"><?= h($o['print']) ?>
+          <small class="d-block muted m-0">Qty <?= (int)$o['qty'] ?></small>
+        </span>
+        <b class="col-4 col-lg-2 text-end"><?= h(money($o['total'])) ?></b>
+        <span class="col-6 col-lg-2 text-lg-center"><span class="pill <?= tone($o['status']) ?>"><?= h($o['status']) ?></span></span>
+        <div class="col-6 col-lg-1 text-end">
+          <button class="bx px-2" type="button" data-open="order-<?= $id ?>" aria-haspopup="dialog" aria-label="View order #<?= $id ?>">View</button>
+        </div>
+      </div>
+      <?php order_dialog($o, $editable); ?>
+    <?php endforeach; ?>
+    <?php if (!$orders): ?><p class="empty">No orders match. Try clearing the search or selecting All orders.</p><?php endif; ?>
+  </div>
+  <?php
+}
+
+function order_dialog($o, $editable)
+{
+  $id = (int)$o['id'];
+  $next = ['Pending' => 'Processing', 'Processing' => 'Shipped', 'Shipped' => 'Delivered'][$o['status']] ?? null;
+  $cleared = in_array($o['payment'], ['Paid','Historical'], true);
+  ?>
+  <dialog id="order-<?= $id ?>" aria-labelledby="order-title-<?= $id ?>">
+    <div class="dh">
+      <h2 id="order-title-<?= $id ?>">Order #<?= $id ?></h2>
+      <button class="x" type="button" data-close aria-label="Close order details">×</button>
+    </div>
+    <div class="d-flex flex-wrap align-items-center gap-2 justify-content-between my-3">
+      <span>Customer #<?= (int)$o['cust'] ?></span>
+      <span class="pill <?= tone($o['status']) ?>"><?= h($o['status']) ?></span>
+    </div>
+    <?php foreach ($o['items'] as $item): ?>
+      <div class="d-flex justify-content-between gap-2 py-2 border-top">
+        <span class="text-break"><?= (int)$item['quantity'] ?> × <?= h($item['frame_name']) ?> · <?= h(dims($item['size_label'])) ?></span>
+        <span><?= h(money($item['line_total'])) ?></span>
+      </div>
+    <?php endforeach; ?>
+    <div class="d-flex justify-content-between py-2 border-top fw-semibold">
+      <span>Total</span><span><?= h(money($o['total'])) ?> USD</span>
+    </div>
+    <dl class="row g-2 small text-break my-2">
+      <dt class="col-sm-4">Payment</dt><dd class="col-sm-8"><?= h($o['payment']) ?></dd>
+      <?php if ($o['capture']): ?><dt class="col-sm-4">Capture ID</dt><dd class="col-sm-8"><?= h($o['capture']) ?></dd><?php endif; ?>
+      <?php if ($o['address']): ?><dt class="col-sm-4">Deliver to</dt><dd class="col-sm-8"><?= h($o['address']) ?></dd><?php endif; ?>
+      <?php if ($o['tracking']): ?><dt class="col-sm-4">Tracking</dt><dd class="col-sm-8"><?= h($o['tracking']) ?></dd><?php endif; ?>
+    </dl>
+    <?php if ($o['payment'] === 'Paid' && $o['status'] !== 'Cancelled'): ?>
+      <a class="bx mt-2" href="packing-slip.php?order=<?= $id ?>" target="_blank" rel="noopener">Print packing slip</a>
+    <?php endif; ?>
+    <?php if (!$editable): ?>
+      <a class="bx prim mt-2" href="orders.php?q=%23<?= $id ?>">Open in orders</a>
+    <?php elseif ($next && !$cleared): ?>
+      <p class="warn">Waiting for payment confirmation before production.</p>
+    <?php elseif ($next): ?>
+      <?php foreach ($next === 'Delivered' ? ['Tracking','Delivered'] : [$next] as $action):
+        $correct = $action === 'Tracking';
+        if ($correct) echo '<details class="mt-3"><summary>Correct tracking number</summary>'; ?>
+        <form method="post" class="mt-3">
+          <input type="hidden" name="csrf" value="<?= h(csrf_token()) ?>">
+          <input type="hidden" name="order_id" value="<?= $id ?>">
+          <?php if ($action === 'Shipped' || $correct): ?>
+            <label>Courier tracking number
+              <input type="text" class="form-control mb-2" name="tracking" pattern="[a-zA-Z0-9][a-zA-Z0-9\-]{2,49}" maxlength="50" value="<?= h($o['tracking']) ?>" title="Enter 3–50 letters, digits or hyphens, starting with a letter or digit" required>
+            </label>
+          <?php endif; ?>
+          <button class="bx prim w-100" name="status" value="<?= $action ?>"><?= $correct ? 'Save tracking' : 'Mark as ' . $action ?></button>
+        </form>
+        <?php if ($correct) echo '</details>'; ?>
+      <?php endforeach; ?>
+    <?php endif; ?>
+  </dialog>
+  <?php
 }
 
 function admin_head($page)
 {
   $T = ['overview' => ['Overview', ''],
+        'orders' => ['All orders', ''],
+        'audit' => ['Audit log', 'Order, payment, account and inventory changes · Manila time'],
         'products' => ['Product inventory', 'Manage product price and availability by frame type and size.']];
   [$title, $sub] = $T[$page];
   $GLOBALS['unavail'] = array_values(array_filter(catalog(), fn($p) => !isav($p[7])));
@@ -79,7 +168,7 @@ function admin_head($page)
   <link href="../assets/css/admin.css" rel="stylesheet">
   <script>try{document.documentElement.dataset.theme=localStorage.getItem('bx-theme')||'light'}catch(e){}</script>
 </head>
-<body>
+<body data-expires="<?= min($_SESSION['admin_since'] + 28800, $_SESSION['admin_seen'] + 900) - time() ?>">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></symbol>
   <symbol id="i-cube" viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></symbol>
@@ -95,32 +184,30 @@ function admin_head($page)
     <a class="rail-logo" href="index.php"><img src="../assets/img/logo.png" alt="BLKBOX Studio"></a>
     <nav class="rail-nav" aria-label="Admin">
       <a class="rl<?= $on('overview') ?>" href="index.php" aria-label="Overview"><?= icon('grid') ?></a>
+      <a class="rl<?= $on('orders') ?>" href="orders.php" aria-label="Orders"><?= icon('sliders') ?></a>
       <a class="rl<?= $on('products') ?>" href="products.php" aria-label="Products"><?= icon('cube') ?></a>
-      <a class="rl" href="#" aria-label="Customers"><?= icon('user') ?></a>
-      <button class="rl" type="button" data-panel aria-label="Settings" aria-expanded="false"><?= icon('sliders') ?></button>
+      <a class="rl<?= $on('audit') ?>" href="audit.php" title="Audit log" aria-label="Audit log"><?= icon('user') ?></a>
     </nav>
-    <a class="rl rail-out" href="logout.php" aria-label="Log out"><?= icon('out') ?></a>
   </aside>
-  <main class="panel">
-    <header class="topbar d-flex d-lg-none">
-      <a class="brand" href="index.php"><img src="../assets/img/logo.png" alt=""><span>BLKBOX Studio</span></a>
+  <main class="panel px-3 pb-4 p-lg-4 p-xl-5 my-lg-2 me-lg-2">
+    <header class="topbar gap-2 flex-wrap d-flex d-lg-none">
+      <a class="brand flex-shrink-1" href="index.php"><img src="../assets/img/logo.png" alt=""><span class="d-none d-sm-inline">BLKBOX Studio</span></a>
       <div class="topact">
         <button class="bx bellm" type="button" data-open="m-avail" aria-label="Product availability"><?= icon('bell') ?><b><?= $cnt ?></b></button>
         <button class="bx" type="button" data-panel aria-expanded="false">Menu</button>
       </div>
     </header>
-    <nav class="tabs d-grid d-lg-none" aria-label="Sections">
-      <a class="bx<?= $on('overview') ?>" href="index.php">Overview</a><a class="bx<?= $on('products') ?>" href="products.php">Products</a>
+    <nav class="tabs d-flex flex-wrap gap-2 d-lg-none" aria-label="Sections">
+      <a class="bx<?= $on('overview') ?>" href="index.php">Overview</a><a class="bx<?= $on('orders') ?>" href="orders.php">Orders</a><a class="bx<?= $on('products') ?>" href="products.php">Products</a><a class="bx<?= $on('audit') ?>" href="audit.php">Audit log</a>
     </nav>
-    <div class="head d-block d-lg-flex">
+    <div class="head mt-4 mt-lg-0 d-block d-lg-flex">
       <div><h1><?= h($title) ?></h1><?php if ($sub): ?><p class="sub"><?= h($sub) ?></p><?php endif; ?></div>
       <div class="tools d-none d-lg-flex">
         <button class="chip" type="button" data-focus="q" aria-label="Search"><?= icon('search') ?></button>
         <button class="chip" type="button" data-open="m-avail" aria-label="Product availability"><?= icon('bell') ?></button>
-        <button class="profile" type="button" data-panel aria-expanded="false"><span class="avatar">BS</span>BLKBOX Studio<?= icon('chev', 'i sm') ?></button>
+        <button class="profile text-truncate" type="button" data-panel aria-expanded="false"><span class="avatar"><?= h(strtoupper(substr($_SESSION['admin_name'], 0, 1))) ?></span><?= h($_SESSION['admin_name']) ?><?= icon('chev', 'i sm') ?></button>
       </div>
     </div>
-    <?php if (!db()): ?><p class="notice" role="alert">Can't read the database. Check DB_ADMIN_USER and DB_ADMIN_PASS in .env and run database/admin_setup.sql.<?php if (!empty($GLOBALS['dberr'])): ?><br><small><?= h($GLOBALS['dberr']) ?></small><?php endif; ?></p><?php endif; ?>
 <?php
 }
 
@@ -129,7 +216,6 @@ function admin_foot($lead = '', $after = '')
   $un = $GLOBALS['unavail'] ?? [];
 ?>
     <?php if ($lead): ?><p class="count-line"><?= h($lead) ?></p><?php endif; ?>
-    <p class="export">Database export · <?= h(EXPORT_DATE) ?></p>
     <?= $after ?>
   </main>
 </div>
@@ -144,7 +230,7 @@ function admin_foot($lead = '', $after = '')
 <div class="settings" id="settings" role="dialog" aria-label="Settings" hidden>
   <p class="s-title">Appearance</p>
   <div class="seg" role="group" aria-label="Theme"><button type="button" data-theme-set="light">Light</button><button type="button" data-theme-set="dark">Dark</button></div>
-  <a class="s-out" href="logout.php">Log out</a>
+  <form method="post" action="../logout.php"><input type="hidden" name="csrf" value="<?= h(csrf_token()) ?>"><button type="submit" class="s-out">Log out</button></form>
 </div>
 <script src="../assets/js/admin.js"></script>
 </body>

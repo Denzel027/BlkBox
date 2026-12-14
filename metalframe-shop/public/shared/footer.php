@@ -1,14 +1,14 @@
 <?php if (!empty($accountPage)): ?>
-<footer class="site-footer py-4">
+<footer class="d-print-none site-footer py-4">
   <div class="container-xxl px-4 px-xl-5">
     <div class="d-flex flex-column flex-sm-row justify-content-between gap-2">
       <p>&copy; <?= date('Y') ?> BLKBOX PRINT LLC</p>
-      <a href="about.php#contact">Contact us</a>
+      <div class="d-flex gap-3"><a href="help.php">Help</a><a href="about.php#contact">Contact us</a></div>
     </div>
   </div>
 </footer>
 <?php else: ?>
-<footer class="site-footer py-5">
+<footer class="d-print-none site-footer py-5">
   <div class="container-xxl px-4 px-xl-5">
     <div class="row g-4 g-xl-5">
       <div class="col-12 col-lg-4">
@@ -25,6 +25,7 @@
               <li><a href="product.php">Our Products</a></li>
               <li><a href="gallery.php">Gallery</a></li>
               <li><a href="about.php">About Us</a></li>
+              <li><a href="help.php">Help</a></li>
             </ul>
           </div>
           <div class="col d-flex flex-column gap-2">

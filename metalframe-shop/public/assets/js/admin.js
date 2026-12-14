@@ -3,6 +3,21 @@
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var root = document.documentElement;
 
+  // Check the session again when an unattended tab expires or is restored.
+  setTimeout(function () { location.replace('../login.php'); }, (Number(document.body.dataset.expires) + 1) * 1000);
+  window.addEventListener('pageshow', function (event) {
+    if (event.persisted) location.reload();
+  });
+
+  document.querySelectorAll('button[value="Delivered"]').forEach(function (button) {
+    button.form.addEventListener('submit', function (event) {
+      var order = button.form.elements.order_id.value;
+      if (!confirm('Has the courier confirmed delivery for order #' + order + '? This records revenue and enables a review.')) {
+        event.preventDefault();
+      }
+    });
+  });
+
   /* Theme: light by default, remembered in this browser */
   function setTheme(t) {
     root.dataset.theme = t;
@@ -12,7 +27,7 @@
   setTheme(root.dataset.theme || 'light');
   $$('[data-theme-set]').forEach(function (b) { b.onclick = function () { setTheme(b.dataset.themeSet); }; });
 
-  /* Settings popover (sliders icon, profile pill, Menu) */
+
   var panel = $('#settings'), opener = null;
   function closePanel() { panel.hidden = true; if (opener) { opener.setAttribute('aria-expanded', 'false'); opener = null; } }
   $$('[data-panel]').forEach(function (btn) {
@@ -58,7 +73,7 @@
       e.preventDefault();
       var err = $('.derr', f); err.hidden = true;
       fetch('product_action.php', { method: 'POST', body: new FormData(f) })
-        .then(function (r) { return r.json(); })
+        .then(function (r) { if (r.redirected) { location.assign('../login.php'); return {ok:false, msg:'Sign in again.'}; } return r.json(); })
         .then(function (j) { if (j.ok) location.reload(); else { err.textContent = j.msg; err.hidden = false; } })
         .catch(function () { err.textContent = 'Could not save. Try again.'; err.hidden = false; });
     });

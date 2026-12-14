@@ -1,6 +1,41 @@
 <?php
-if (session_status() !== PHP_SESSION_ACTIVE) session_start();
-$_SESSION['review_csrf'] = $_SESSION['review_csrf'] ?? bin2hex(random_bytes(32));
+require_once __DIR__ . '/../app/helpers/cart.php';
+start_session();
+$error = '';
+$body = '';
+$order = filter_var($_GET['order'] ?? '', FILTER_VALIDATE_INT) ?: 0;
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $body = is_string($_POST['review'] ?? null) ? trim($_POST['review']) : '';
+    $order = filter_var($_POST['order_id'] ?? null, FILTER_VALIDATE_INT);
+    if (!is_logged_in() || !csrf_valid($_POST['csrf'] ?? '')) {
+        http_response_code(403);
+        $error = 'Sign in again to submit your review.';
+    } elseif (!$order || mb_strlen($body) < 10 || mb_strlen($body) > 1000) {
+        $error = 'Select a delivered order and write 10 to 1,000 characters.';
+    } else {
+        try {
+            customer_transaction(function (PDO $db) use ($order, $body) {
+                $stmt = $db->prepare('CALL public.sp_submit_review(?, ?, ?)');
+                $stmt->execute([$_SESSION['customer_id'], $order, $body]);
+            });
+            $_SESSION['review_saved'] = true;
+            header('Location: gallery.php#reviews', true, 303);
+            exit;
+        } catch (PDOException $e) {
+            $error = match ($e->getCode()) {
+                '23505' => 'You have already reviewed this order.',
+                '22023' => 'Choose a delivered order from your account.',
+                default => 'Could not save your review. Please try again.'
+            };
+        }
+    }
+}
+$reviews = Database::connection()->query('SELECT * FROM public.fn_recent_reviews()')->fetchAll();
+$eligible = is_logged_in() ? customer_transaction(function (PDO $db) {
+    $stmt = $db->prepare('SELECT * FROM public.fn_reviewable_orders(?)');
+    $stmt->execute([$_SESSION['customer_id']]);
+    return $stmt->fetchAll();
+}) : [];
 $title = 'Gallery';
 
 $prints = [
@@ -48,27 +83,47 @@ include 'shared/header.php';
   </div>
 </section>
 
-<section class="reviews py-5">
+<section id="reviews" class="reviews py-5">
   <div class="container-xxl px-4 px-xl-5">
 
     <h2 class="font-display reviews-title mb-2">Product Reviews</h2>
-    <p class="text-18 text-muted mb-4">No reviews yet.</p>
-
-    <div class="row g-4 g-xl-5 pt-4 border-top">
-      <div class="col-12 col-lg-4">
-        <h2 class="font-display h1 mb-2">Leave a review</h2>
-        <p class="text-muted mb-0">Tell us what you thought of your metal print.</p>
-      </div>
-      <div class="col-12 col-lg-8">
-        <form class="review-form" data-csrf="<?= htmlspecialchars($_SESSION['review_csrf']) ?>" novalidate>
-          <label for="reviewText" class="form-label fw-semibold">Your review</label>
-          <textarea id="reviewText" name="review" class="form-control mb-3" rows="4" maxlength="1000" required></textarea>
-          <button type="submit" class="btn btn-dark btn-18">Submit review</button>
-          <p role="status" class="small text-muted mt-3 mb-0" hidden></p>
-        </form>
-      </div>
+    <?php if (!empty($_SESSION['review_saved'])): unset($_SESSION['review_saved']); ?>
+      <p class="alert alert-success" role="status">Thank you. Your review is published.</p>
+    <?php endif; ?>
+    <?php if ($error): ?><p class="alert alert-warning" role="alert"><?= h($error) ?></p><?php endif; ?>
+    <?php if (!$reviews): ?><p class="text-muted">No reviews yet.</p><?php endif; ?>
+    <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3 mb-4">
+      <?php foreach ($reviews as $review): ?>
+        <article class="col"><div class="border rounded-4 h-100 p-4">
+          <p class="text-break"><?= nl2br(h($review['body'])) ?></p>
+          <small class="text-muted">Verified purchase · <?= h($review['posted_on']) ?></small>
+        </div></article>
+      <?php endforeach; ?>
     </div>
-
+    <?php if (!is_logged_in()): ?>
+      <a href="login.php" class="btn btn-gold">Sign in to leave a review</a>
+    <?php elseif (!$eligible): ?>
+      <p>You can leave one review for each delivered order.</p>
+    <?php else: ?>
+      <form class="row g-3 border-top pt-4" method="post" action="gallery.php#reviews">
+        <input type="hidden" name="csrf" value="<?= h(csrf_token()) ?>">
+        <div class="col-12 col-md-5">
+          <label class="form-label fw-semibold" for="order">Delivered order</label>
+          <select class="form-select" name="order_id" id="order" required>
+            <?php foreach ($eligible as $row): ?>
+              <option value="<?= (int)$row['order_id'] ?>" <?= $order === $row['order_id'] ? 'selected' : '' ?>>
+                #<?= (int)$row['order_id'] ?> · <?= h($row['delivered_on']) ?>
+              </option>
+            <?php endforeach; ?>
+          </select>
+        </div>
+        <div class="col-12 col-md-7">
+          <label for="reviewText" class="form-label fw-semibold">Your review</label>
+          <textarea id="reviewText" name="review" class="form-control mb-3" rows="4" minlength="10" maxlength="1000" required><?= h($body) ?></textarea>
+          <button type="submit" class="btn btn-dark">Submit review</button>
+        </div>
+      </form>
+    <?php endif; ?>
   </div>
 </section>
 

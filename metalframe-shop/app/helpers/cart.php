@@ -26,8 +26,8 @@ function customer_transaction($work)
         $result = $work($pdo);
         $pdo->commit();
         return $result;
-    } catch (Exception $e) {
-        $pdo->rollBack();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
         throw $e;
     }
 }
@@ -73,7 +73,7 @@ function cart_count()
 
 function cart_add($product_id, $qty, $file_name)
 {
-    customer_transaction(function ($pdo) use ($product_id, $qty, $file_name) {
+    return customer_transaction(function ($pdo) use ($product_id, $qty, $file_name) {
         $stmt = $pdo->prepare('CALL public.sp_upload_photo(:id, :path, NULL::integer)');
         $stmt->execute([':id' => $_SESSION['customer_id'], ':path' => $file_name]);
         $photo_id = $stmt->fetchColumn();
@@ -85,6 +85,7 @@ function cart_add($product_id, $qty, $file_name)
             ':product' => $product_id,
             ':qty'     => $qty,
         ]);
+        return (int)$stmt->fetchColumn();
     });
 }
 

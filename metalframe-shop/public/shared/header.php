@@ -19,3 +19,11 @@ $title = $title ?? 'BLKBOX PRINT';
 <body class="d-flex flex-column min-vh-100 page-<?= htmlspecialchars(basename($_SERVER['SCRIPT_NAME'], '.php'), ENT_QUOTES, 'UTF-8') ?>">
 
   <?php include 'shared/nav.php'; ?>
+  <?php if (isset($_SESSION['notice']) || isset($_SESSION['warning'])): ?>
+    <div class="container-xxl px-4 px-xl-5 mt-3">
+      <div class="alert <?= isset($_SESSION['warning']) ? 'alert-warning' : 'alert-success' ?> alert-dismissible mb-0" role="status">
+        <?= h($_SESSION['warning'] ?? $_SESSION['notice']) ?>
+        <button class="btn-close" type="button" data-bs-dismiss="alert" aria-label="Dismiss"></button>
+      </div>
+    </div>
+  <?php unset($_SESSION['notice'], $_SESSION['warning']); endif; ?>

@@ -20,11 +20,11 @@ $pdo = new PDO(
     [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]
 );
 
-$purge = $pdo->prepare('SELECT public.fn_purge_photos(:grace)');
+$purge = $pdo->prepare('CALL public.sp_purge_photos(:grace, 500, NULL)');
 $purge->execute([':grace' => $config['photo_grace_seconds']]);
 $removed = $purge->fetchColumn();
 
-$complete = $pdo->prepare('SELECT public.fn_complete_photo_file(:id)');
+$complete = $pdo->prepare('CALL public.sp_complete_photo_file(:id)');
 $deleted = 0;
 $failed = 0;
 foreach ($pdo->query('SELECT * FROM public.fn_pending_photo_files()')->fetchAll() as $entry) {

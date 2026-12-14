@@ -13,6 +13,9 @@ $errors = [];
 $old = ['fname' => '', 'lname' => '', 'email' => '', 'phone' => ''];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+  foreach (['fname','lname','email','phone','password','confirm_password'] as $field) {
+    if (!is_string($_POST[$field] ?? null)) $_POST[$field] = '';
+  }
   $old['fname'] = trim($_POST['fname'] ?? '');
   $old['lname'] = trim($_POST['lname'] ?? '');
   $old['email'] = strtolower(trim($_POST['email'] ?? ''));
@@ -60,11 +63,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ':phone' => $phone,
         ':hash'  => $hash,
       ]);
-      header('Location: login.php?registered=1');
+      $_SESSION['notice'] = 'Account created successfully. Enter your password below to sign in.';
+      $_SESSION['new_customer'] = $old['email'];
+      header('Location: login.php?registered=1', true, 303);
       exit;
     } catch (PDOException $e) {
       if ($e->getCode() === '23505') {
-        $errors[] = 'That email is already registered.';
+        $errors[] = 'That email is already registered. Use the Login link below or enter a different email.';
       } else {
         $errors[] = 'We could not create your account. Please try again.';
       }
@@ -105,7 +110,7 @@ include 'shared/header.php';
               </div>
             </div>
             <label for="email" class="form-label fw-semibold">Email address</label>
-            <input class="form-control mb-3" id="email" name="email" value="<?= htmlspecialchars($old['email']) ?>" maxlength="254" type="email" autocomplete="email" placeholder="you@example.com" required>
+            <input class="form-control mb-3" id="email" name="email" value="<?= htmlspecialchars($old['email']) ?>" maxlength="100" type="email" autocomplete="email" placeholder="you@example.com" required>
             <label for="phone" class="form-label fw-semibold">Phone number <span class="text-muted fw-normal">(optional)</span></label>
             <input class="form-control mb-3" id="phone" name="phone" value="<?= h($old['phone']) ?>" maxlength="20" type="tel" autocomplete="tel" placeholder="09xx xxx xxxx">
             <label for="password" class="form-label fw-semibold">Password</label>

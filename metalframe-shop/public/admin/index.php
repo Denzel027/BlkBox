@@ -22,7 +22,7 @@ admin_head('overview');
     <div class="ov row gx-4">
       <div class="col-lg-5 mb-4 mb-lg-0"><section class="rev">
         <h2>Delivered revenue</h2>
-        <p class="big"><?= h(money(array_sum($days))) ?></p>
+        <p class="big fs-2"><?= h(money(array_sum($days))) ?></p>
         <p class="small"><?= date('M j', strtotime($first)) . '–' . date('j, Y') ?> · Month to date</p>
         <svg class="chart" viewBox="0 0 400 100" preserveAspectRatio="none" role="img" aria-label="Delivered revenue per day this month">
           <path class="area" d="<?= $line ?> L400 100 L0 100 Z"/><path class="line" d="<?= $line ?>"/>
@@ -31,14 +31,14 @@ admin_head('overview');
       </section></div>
       <div class="col-lg-7"><section>
         <h2>Order summary</h2>
-        <div class="tiles6">
-          <div class="tile tot"><b><?= number_format(array_sum($counts)) ?></b><span>Total orders</span></div>
+        <div class="tiles6 row row-cols-2 row-cols-sm-3 g-2">
+          <div class="col"><div class="tile h-100 tot"><b><?= number_format(array_sum($counts)) ?></b><span>Total orders</span></div></div>
           <?php foreach (['Pending', 'Processing', 'Shipped', 'Delivered', 'Cancelled'] as $s): ?>
-            <div class="tile <?= tone($s) ?>"><b><?= number_format($counts[$s] ?? 0) ?></b><span><?= $s ?></span></div>
+            <div class="col"><div class="tile h-100 <?= tone($s) ?>"><b><?= number_format($counts[$s] ?? 0) ?></b><span><?= $s ?></span></div></div>
           <?php endforeach; ?>
         </div>
       </section></div>
     </div>
-    <div class="sec-head"><h2>Recent orders</h2></div>
+    <div class="sec-head flex-wrap gap-2"><h2>Recent orders</h2><a class="bx" href="orders.php">View all orders</a></div>
     <?php order_table($orders); ?>
 <?php admin_foot();

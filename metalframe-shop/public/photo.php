@@ -17,5 +17,5 @@ if (!$file || !is_file($file)) {
 
 header('Content-Type: ' . getimagesize($file)['mime']);
 header('X-Content-Type-Options: nosniff');
-header('Cache-Control: private, max-age=3600');
+header('Cache-Control: private, no-store');
 readfile($file);
