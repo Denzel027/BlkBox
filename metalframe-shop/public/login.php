@@ -19,6 +19,7 @@ if (is_logged_in()) {
 }
 
 $error = '';
+$errors = [];
 $email = $_SESSION['new_customer'] ?? '';
 unset($_SESSION['new_customer']);
 
@@ -28,6 +29,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
   if (!csrf_valid($_POST['csrf'] ?? '')) {
     $error = 'Your session expired. Please try again.';
+  } elseif ($pending && (!is_string($_POST['code'] ?? null) || trim($_POST['code']) === '')) {
+    $errors['code'] = 'Enter your authenticator or recovery code.';
+  } elseif (!$pending && ($email === '' || $password === '')) {
+    if ($email === '') $errors['email'] = 'Enter your email or username.';
+    if ($password === '') $errors['password'] = 'Enter your password.';
   } else {
     $account = $pending ? throttle_key('admin-factor', (string)$pending['id']) : throttle_key('account', $email);
     $source = throttle_key('source', $_SERVER['REMOTE_ADDR'] ?? '');
@@ -45,7 +51,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
           header('Location: admin/index.php');
           exit;
         }
-        $error = 'That code didn’t work. Use the latest authenticator code or an unused recovery code.';
+        $errors['code'] = 'That code didn’t work. Use the latest authenticator code or an unused recovery code.';
       } else {
         $stmt = $db->prepare('SELECT * FROM public.fn_login_identity(?)');
         $stmt->execute([$email]);
@@ -92,7 +98,7 @@ include 'shared/header.php';
         <div class="account-card rounded-4 p-3 p-sm-4 p-xl-5">
           <h1 class="font-display display-5">Login</h1>
           <p class="text-muted mb-4">Welcome back. Let’s make something lasting.</p>
-          <form class="account-form" method="post" action="login.php">
+          <form data-validate class="account-form" method="post" action="login.php">
             <input type="hidden" name="csrf" value="<?= h(csrf_token()) ?>">
             <?php if ($error): ?>
               <div class="form-error mb-3" role="alert">
@@ -102,19 +108,22 @@ include 'shared/header.php';
 
             <?php if ($pending): ?>
             <label for="code">Authenticator or recovery code</label>
-            <input class="form-control mb-3" id="code" name="code" autocomplete="one-time-code" required autofocus>
+            <input <?= field_attrs('code', $errors) ?> name="code" autocomplete="one-time-code" required autofocus>
+            <?= field_feedback('code', $errors) ?>
             <?php else: ?>
             <label for="email" class="form-label fw-semibold">Email or username</label>
-            <input class="form-control mb-3" id="email" name="email" value="<?= h($email) ?>" type="text" autocomplete="username" placeholder="Email or username" required>
+            <input <?= field_attrs('email', $errors) ?> name="email" value="<?= h($email) ?>" type="text" autocomplete="username" placeholder="Email or username" required>
+            <?= field_feedback('email', $errors) ?>
 
-            <label for="password" class="form-label fw-semibold">Password</label>
-            <div class="input-group password mb-3">
-              <input class="form-control" id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required>
+            <label for="password" class="mt-3 form-label fw-semibold">Password</label>
+            <div class="input-group password">
+              <input <?= field_attrs('password', $errors) ?> name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required>
               <button class="btn btn-light" type="button" aria-controls="password" aria-pressed="false">Show</button>
             </div>
+            <?= field_feedback('password', $errors) ?>
 
             <?php endif; ?>
-            <button class="btn btn-dark w-100 mb-3" type="submit">Login</button>
+            <button class="btn btn-dark w-100 my-3" type="submit">Login</button>
           </form>
           <?php if ($pending): ?>
           <form method="post" action="logout.php"><input type="hidden" name="csrf" value="<?= h(csrf_token()) ?>"><button class="btn" type="submit">Use another account</button></form>

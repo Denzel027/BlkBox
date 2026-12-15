@@ -1,4 +1,8 @@
 <?php
+require_once __DIR__ . '/validation.php';
+if (PHP_SAPI !== 'cli' && !str_contains($_SERVER['SCRIPT_NAME'], '/admin/')) {
+    require_once __DIR__ . '/site_errors.php';
+}
 
 const IDLE_SECONDS = 15 * 60;
 

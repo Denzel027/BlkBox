@@ -215,6 +215,7 @@ function admin_foot($lead = '', $after = '')
   <div class="seg" role="group" aria-label="Theme"><button type="button" data-theme-set="light">Light</button><button type="button" data-theme-set="dark">Dark</button></div>
   <form method="post" action="../logout.php"><input type="hidden" name="csrf" value="<?= h(csrf_token()) ?>"><button type="submit" class="s-out">Log out</button></form>
 </div>
+<?php require __DIR__ . '/../../public/shared/back-to-top.php'; ?>
 <script src="../assets/js/admin.js"></script>
 </body>
 </html>

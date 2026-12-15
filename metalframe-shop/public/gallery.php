@@ -3,6 +3,7 @@ require_once __DIR__ . '/../app/helpers/cart.php';
 start_session();
 $error = '';
 $body = '';
+$errors = [];
 $order = filter_var($_GET['order'] ?? '', FILTER_VALIDATE_INT) ?: 0;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $body = is_string($_POST['review'] ?? null) ? trim($_POST['review']) : '';
@@ -10,8 +11,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!is_logged_in() || !csrf_valid($_POST['csrf'] ?? '')) {
         http_response_code(403);
         $error = 'Sign in again to submit your review.';
-    } elseif (!$order || mb_strlen($body) < 10 || mb_strlen($body) > 1000) {
-        $error = 'Select a delivered order and write 10 to 1,000 characters.';
+    } elseif (!$order || $order < 1) {
+        $error = 'Select a delivered order from your account.';
+    } elseif (mb_strlen($body) < 10 || mb_strlen($body) > 1000) {
+        $errors['reviewText'] = 'Write 10 to 1,000 characters. Spaces at either end don’t count.';
     } else {
         try {
             customer_transaction(function (PDO $db) use ($order, $body) {
@@ -126,7 +129,6 @@ include 'shared/header.php';
       <?php if ($reviewCount > 1): ?>
         <script>
           document.addEventListener('DOMContentLoaded', function () {
-            // Keep the full list readable if the Bootstrap bundle is unavailable.
             if (!window.bootstrap?.Carousel) return;
             const carousel = document.getElementById('reviewCarousel');
             carousel.querySelectorAll('article').forEach(function (slide, index) {
@@ -145,7 +147,7 @@ include 'shared/header.php';
     <?php elseif (!$eligible): ?>
       <p>You can leave one review for each delivered order.</p>
     <?php else: ?>
-      <form class="row g-3 border-top pt-4" method="post" action="gallery.php#reviews">
+      <form data-validate class="row g-3 border-top pt-4" method="post" action="gallery.php#reviews">
         <input type="hidden" name="csrf" value="<?= h(csrf_token()) ?>">
         <div class="col-12 col-md-5">
           <label class="form-label fw-semibold" for="order">Delivered order</label>
@@ -159,7 +161,9 @@ include 'shared/header.php';
         </div>
         <div class="col-12 col-md-7">
           <label for="reviewText" class="form-label fw-semibold">Your review</label>
-          <textarea id="reviewText" name="review" class="form-control mb-3" rows="4" minlength="10" maxlength="1000" required><?= h($body) ?></textarea>
+          <textarea <?= field_attrs('reviewText', $errors, 'form-control', 'reviewHelp') ?> name="review" rows="4" minlength="10" maxlength="1000" required><?= h($body) ?></textarea>
+          <?= field_feedback('reviewText', $errors) ?>
+          <p id="reviewHelp" class="small text-muted mt-1">Write 10 to 1,000 characters.</p>
           <button type="submit" class="btn btn-dark">Submit review</button>
         </div>
       </form>

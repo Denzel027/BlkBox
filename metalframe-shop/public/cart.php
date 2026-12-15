@@ -4,6 +4,7 @@ start_session();
 
 $ajax = ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'fetch';
 $error = '';
+$errors = [];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   $action = $_POST['action'] ?? '';
@@ -27,6 +28,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $status = 400;
       } elseif ($action !== 'remove' && ($qty === false || $qty < $minimum || $qty > MAX_QTY)) {
         $error = "Enter a whole quantity between $minimum and " . MAX_QTY . '.';
+        if ($action === 'update') $errors['qty-' . (int)($_POST['cart_item_id'] ?? 0)] = $error;
         $status = 422;
       } elseif ($action === 'add' && upload_too_large($_FILES['photo'] ?? null)) {
         $error = UPLOAD_TOO_LARGE;
@@ -123,7 +125,7 @@ include 'shared/header.php';
               <tr>
                 <th>Print</th>
                 <th>Price</th>
-                <th style="width:170px">Quantity</th>
+                <th style="width:170px">Quantity <small class="d-block fw-normal">0 removes the print</small></th>
                 <th class="text-end">Subtotal</th>
                 <th></th>
               </tr>
@@ -145,13 +147,15 @@ include 'shared/header.php';
                   </td>
                   <td><?= money($item['unit_price']) ?></td>
                   <td>
-                    <form method="post" action="cart.php" class="d-flex flex-column flex-md-row gap-2">
+                    <?php $qtyId = 'qty-' . (int)$item['cart_item_id']; ?>
+                    <form data-validate method="post" action="cart.php" class="d-flex flex-column flex-md-row gap-2">
                       <input type="hidden" name="csrf" value="<?= h(csrf_token()) ?>">
                       <input type="hidden" name="action" value="update">
                       <input type="hidden" name="cart_item_id" value="<?= (int) $item['cart_item_id'] ?>">
-                      <input type="number" name="qty" style="min-width:5rem" class="form-control" min="0" max="<?= MAX_QTY ?>" value="<?= (int) $item['quantity'] ?>" aria-label="Quantity">
+                      <input type="number" name="qty" style="min-width:5rem" <?= field_attrs($qtyId, $errors) ?> required min="0" max="<?= MAX_QTY ?>" value="<?= (int) $item['quantity'] ?>" aria-label="Quantity">
                       <button class="btn btn-light border" type="submit">Update</button>
                     </form>
+                    <?= field_feedback($qtyId, $errors) ?>
                   </td>
                   <td class="text-end fw-semibold"><?= money($item['line_total']) ?></td>
                   <td class="text-end">

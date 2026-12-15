@@ -20,7 +20,13 @@ $error = '';
 $fields = ['street' => ['Street address',150,'street-address'], 'city' => ['City',80,'address-level2'],
            'postal_code' => ['Postal code',10,'postal-code']];
 $address = [];
+$errors = [];
+$phone = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $phone = is_string($_POST['phone'] ?? null) ? trim($_POST['phone']) : '';
+    foreach ($fields as $key => [$label, $limit]) {
+        $address[$key] = is_string($_POST[$key] ?? null) ? trim($_POST[$key]) : '';
+    }
     $request = $_POST['request'] ?? '';
     if (!$configured) {
         $error = 'PayPal Sandbox setup is required. Your cart is saved.';
@@ -29,18 +35,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'This checkout expired. Review your cart and try again.';
     } else {
         foreach ($fields as $key => [$label, $limit]) {
-            $address[$key] = is_string($_POST[$key] ?? null) ? trim($_POST[$key]) : '';
-            if ($address[$key] === '' || mb_strlen($address[$key]) > $limit) {
-                $error = "Enter a valid $label (1–$limit characters).";
-            }
+            if ($message = field_error($key, $address[$key], $limit)) $errors[$key] = $message;
         }
-        if (!$error) {
+        if ($message = field_error('phone', $phone, 20)) $errors['phone'] = $message;
+        if ($errors) {
+            $error = 'Check the highlighted delivery details below.';
+        } else {
             try {
-                $order = customer_transaction(function (PDO $db) use ($customer, $address, $request) {
+                $order = customer_transaction(function (PDO $db) use ($customer, $address, $request, $phone) {
                     $snapshot = $_SESSION['checkout'][$request];
                     $rows = json_decode($snapshot, true, 512, JSON_THROW_ON_ERROR);
                     if (array_sum(array_column(array_is_list($rows) ? $rows : [$rows], 'line_total')) <= 0) {
                         throw new DomainException('A positive checkout total is required.');
+                    }
+                    $profile = $db->prepare('SELECT * FROM public.fn_get_customer_profile(?)');
+                    $profile->execute([$customer]);
+                    $contact = $profile->fetch();
+                    if ($phone !== $contact['phone']) {
+                        $update = $db->prepare('CALL public.sp_update_customer(?, ?, ?, ?)');
+                        $update->execute([$customer, $contact['fname'], $contact['lname'], $phone]);
                     }
                     $stmt = $db->prepare('CALL public.sp_submit_checkout(?, ?, ?, ?, ?, ?, NULL)');
                     $stmt->execute([$customer, ...array_values($address), $request, $_SESSION['checkout'][$request]]);
@@ -82,6 +95,7 @@ if ($items) {
     $_SESSION['checkout'][$request] = $single ? json_encode($items[0], JSON_THROW_ON_ERROR) : $snapshot;
     $_SESSION['checkout'] = array_slice($_SESSION['checkout'], -4, null, true);
     if (!$address) {
+        $phone = customer_profile()['phone'] ?? '';
         $address = customer_transaction(function (PDO $db) use ($customer) {
             $stmt = $db->prepare('SELECT * FROM public.fn_get_addresses(?) ORDER BY is_default DESC, address_id DESC LIMIT 1');
             $stmt->execute([$customer]);
@@ -132,16 +146,22 @@ include 'shared/header.php';
   <?php elseif (!$items): ?>
     <p><?= $single ? 'This print is no longer in your cart. Check My orders before ordering again.' : 'Your cart is empty.' ?></p><a class="btn btn-light border me-2" href="cart.php">View cart</a><a href="product.php">Choose a print</a>
   <?php else: ?>
-    <form class="row g-4 g-lg-5" method="post" action="checkout.php<?= $single ? '?item=' . $itemId : '' ?>">
+    <form data-validate class="row g-4 g-lg-5" method="post" action="checkout.php<?= $single ? '?item=' . $itemId : '' ?>">
       <input type="hidden" name="csrf" value="<?= h(csrf_token()) ?>">
       <input type="hidden" name="request" value="<?= h($request) ?>">
       <section class="col-12 col-lg-6">
         <h2 class="h4">Delivery address</h2>
         <?php foreach ($fields as $key => [$label, $limit, $autocomplete]): ?>
           <label class="form-label mt-3" for="<?= $key ?>"><?= $label ?></label>
-          <input class="form-control" name="<?= $key ?>" id="<?= $key ?>" autocomplete="<?= $autocomplete ?>"
+          <input <?= field_attrs($key, $errors) ?> name="<?= $key ?>" autocomplete="<?= $autocomplete ?>"
                  value="<?= h($address[$key] ?? '') ?>" maxlength="<?= $limit ?>" required>
+          <?= field_feedback($key, $errors) ?>
         <?php endforeach; ?>
+        <label class="form-label mt-3" for="phone">Phone number</label>
+        <input <?= field_attrs('phone', $errors, 'form-control', 'phoneHelp') ?> name="phone" type="tel"
+               autocomplete="tel" maxlength="20" placeholder="+1 (206) 427-6353" value="<?= h($phone) ?>" required>
+        <?= field_feedback('phone', $errors) ?>
+        <p id="phoneHelp" class="small text-muted mt-1">We’ll save this number to your account so we can contact you about your order.</p>
       </section>
       <section class="col-12 col-lg-6">
         <div class="border rounded-4 p-3 p-md-4">

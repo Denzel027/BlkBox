@@ -2,7 +2,7 @@
 $title = 'Privacy Policy';
 
 $legalTitle   = 'Privacy Policy';
-$legalUpdated = 'December 12, 2026';
+$legalUpdated = 'December 15, 2026';
 $legalIntro   = 'Your images and details matter to us. This policy explains what personal information BLKBOX PRINT collects, how we use it, and the choices you have.';
 $legalOther   = ['href' => 'terms.php', 'label' => 'Read our Terms & Conditions'];
 
@@ -11,7 +11,7 @@ $legalSections = [
         'heading' => 'Information we collect',
         'text' => ['We collect only the information we need to run our website and make your prints.'],
         'list' => [
-            'Account details: your full name, email address and password. Your password is stored in a scrambled (hashed) form, so we cannot read it.',
+            'Account details: your full name, email address, phone number and password. Your password is stored in a scrambled (hashed) form, so we cannot read it.',
             'Order details: the panel type, size and quantity you choose, and the image you provide for printing.',
             'Reviews: the text of any review you send us.',
             'Technical information: basic information your browser sends to us, such as your device type and the pages you visit.',

@@ -24,35 +24,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   $confirm = $_POST['confirm_password'] ?? '';
 
   if (!csrf_valid($_POST['csrf'] ?? '')) {
-    $errors[] = 'Your session expired. Please try again.';
+    $errors['form'] = 'Your session expired. Please try again.';
   }
-  if ($old['fname'] === '' || mb_strlen($old['fname']) > 50) {
-    $errors[] = 'Please enter your first name.';
-  }
-  if ($old['lname'] === '' || mb_strlen($old['lname']) > 50) {
-    $errors[] = 'Please enter your last name.';
+  foreach (['fname' => 50, 'lname' => 50, 'phone' => 20] as $key => $limit) {
+    if ($message = field_error($key, $old[$key], $limit)) $errors[$key] = $message;
   }
   if (!filter_var($old['email'], FILTER_VALIDATE_EMAIL) || mb_strlen($old['email']) > 100) {
-    $errors[] = 'Please enter a valid email address.';
+    $errors['email'] = 'Please enter a valid email address.';
   }
-  if (mb_strlen($old['phone']) > 20) {
-    $errors[] = 'Your phone number can be up to 20 characters.';
-  }
-  if (strlen($password) < 8 || !preg_match('/\d/', $password)) {
-    $errors[] = 'Use at least 8 characters for your password, including a number.';
+  if (mb_strlen($password) < 8 || !preg_match('/\d/', $password)) {
+    $errors['password'] = 'Use at least 8 characters for your password, including a number.';
   } elseif (strlen($password) > 72) {
-    $errors[] = 'Your password can be up to 72 characters.';
+    $errors['password'] = 'Shorten your password. Some symbols use more than one byte of the 72-byte limit.';
   }
   if ($password !== $confirm) {
-    $errors[] = 'Your passwords must match.';
+    $errors['confirmPassword'] = 'Your passwords must match.';
   }
-  if (empty($_POST['terms'])) {
-    $errors[] = 'Please agree to the Terms & Conditions and Privacy Policy to create your account.';
+  if (($_POST['terms'] ?? '') !== '1') {
+    $errors['form'] = 'Please agree to the Terms & Conditions and Privacy Policy to create your account.';
   }
 
   if (!$errors) {
     $hash = password_hash($password, PASSWORD_DEFAULT);
-    $phone = $old['phone'] === '' ? null : $old['phone'];
 
     try {
       $stmt = Database::connection('auth')->prepare('CALL public.sp_register_customer(:fname, :lname, :email, :phone, :hash, NULL::integer)');
@@ -60,7 +53,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ':fname' => $old['fname'],
         ':lname' => $old['lname'],
         ':email' => $old['email'],
-        ':phone' => $phone,
+        ':phone' => $old['phone'],
         ':hash'  => $hash,
       ]);
       $_SESSION['notice'] = 'Account created successfully. Enter your password below to sign in.';
@@ -69,9 +62,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       exit;
     } catch (PDOException $e) {
       if ($e->getCode() === '23505') {
-        $errors[] = 'That email is already registered. Use the Login link below or enter a different email.';
+        $errors['email'] = 'That email is already registered. Use the Login link below or enter a different email.';
       } else {
-        $errors[] = 'We could not create your account. Please try again.';
+        $errors['form'] = 'We could not create your account. Please try again.';
       }
     }
   }
@@ -89,47 +82,53 @@ include 'shared/header.php';
         <div class="account-card rounded-4 p-3 p-sm-4 p-xl-5">
           <h1 class="font-display display-5">Create Account</h1>
           <p class="text-muted mb-4">A few details, then you’re ready to create.</p>
-          <form class="account-form" method="post" action="create-account.php" data-live>
+          <form class="account-form" method="post" action="create-account.php" data-live data-validate>
             <input type="hidden" name="csrf" value="<?= h(csrf_token()) ?>">
             <?php if ($errors): ?>
               <div class="form-error mb-3" role="alert">
-                <?php foreach ($errors as $error): ?>
-                  <p class="small mb-1"><?= htmlspecialchars($error) ?></p>
-                <?php endforeach; ?>
+                <?= h($errors['form'] ?? 'Check the highlighted fields below.') ?>
+                Please re-enter both passwords.
               </div>
             <?php endif; ?>
 
             <div class="row g-3 mb-3">
               <div class="col-6">
                 <label for="fname" class="form-label fw-semibold">First name</label>
-                <input class="form-control" id="fname" name="fname" value="<?= h($old['fname']) ?>" maxlength="50" autocomplete="given-name" placeholder="First name" required>
+                <input <?= field_attrs('fname', $errors) ?> name="fname" value="<?= h($old['fname']) ?>" maxlength="50" autocomplete="given-name" placeholder="First name" required>
+                <?= field_feedback('fname', $errors) ?>
               </div>
               <div class="col-6">
                 <label for="lname" class="form-label fw-semibold">Last name</label>
-                <input class="form-control" id="lname" name="lname" value="<?= h($old['lname']) ?>" maxlength="50" autocomplete="family-name" placeholder="Last name" required>
+                <input <?= field_attrs('lname', $errors) ?> name="lname" value="<?= h($old['lname']) ?>" maxlength="50" autocomplete="family-name" placeholder="Last name" required>
+                <?= field_feedback('lname', $errors) ?>
               </div>
             </div>
             <label for="email" class="form-label fw-semibold">Email address</label>
-            <input class="form-control mb-3" id="email" name="email" value="<?= htmlspecialchars($old['email']) ?>" maxlength="100" type="email" autocomplete="email" placeholder="you@example.com" required>
-            <label for="phone" class="form-label fw-semibold">Phone number <span class="text-muted fw-normal">(optional)</span></label>
-            <input class="form-control mb-3" id="phone" name="phone" value="<?= h($old['phone']) ?>" maxlength="11" type="tel" autocomplete="tel" placeholder="+1 (xxx) xxx-xxxx">
+            <input <?= field_attrs('email', $errors) ?> name="email" value="<?= htmlspecialchars($old['email']) ?>" maxlength="100" type="email" autocomplete="email" placeholder="you@example.com" required>
+            <?= field_feedback('email', $errors) ?>
+            <label for="phone" class="mt-3 form-label fw-semibold">Phone number</label>
+            <input <?= field_attrs('phone', $errors, 'form-control', 'phoneHelp') ?> name="phone" value="<?= h($old['phone']) ?>" maxlength="20" type="tel" autocomplete="tel" placeholder="+1 (206) 427-6353" required>
+            <?= field_feedback('phone', $errors) ?>
+            <p id="phoneHelp" class="small text-muted mt-1">We’ll use this number to contact you about your order.</p>
             <label for="password" class="form-label fw-semibold">Password</label>
             <div class="input-group password">
-              <input class="form-control" id="password" name="password" maxlength="72" type="password" autocomplete="new-password" placeholder="Create a password"
-                minlength="8" pattern="(?=.*[0-9]).{8,}" aria-describedby="passwordHelp" required>
+              <input <?= field_attrs('password', $errors, 'form-control', 'passwordHelp') ?> name="password" maxlength="72" type="password" autocomplete="new-password" placeholder="Create a password"
+                minlength="8" pattern="(?=.*[0-9]).{8,}" required>
               <button class="btn btn-light" type="button" aria-controls="password" aria-pressed="false">Show</button>
             </div>
+            <?= field_feedback('password', $errors) ?>
             <p id="passwordHelp" class="small text-muted mt-2">Use at least 8 characters, including a number.</p>
 
             <label for="confirmPassword" class="form-label fw-semibold">Confirm password</label>
-            <div class="input-group password mb-3">
-              <input class="form-control" id="confirmPassword" name="confirm_password" maxlength="72" type="password" autocomplete="new-password" placeholder="Re-enter your password" required>
+            <div class="input-group password">
+              <input <?= field_attrs('confirmPassword', $errors) ?> name="confirm_password" maxlength="72" type="password" autocomplete="new-password" placeholder="Re-enter your password" required>
               <button class="btn btn-light" type="button" aria-controls="confirmPassword" aria-pressed="false">Show</button>
             </div>
+            <?= field_feedback('confirmPassword', $errors) ?>
 
-            <input type="hidden" id="terms" name="terms" value="<?= !empty($_POST['terms']) ? '1' : '' ?>">
+            <input type="hidden" id="terms" name="terms" value="<?= ($_POST['terms'] ?? '') === '1' ? '1' : '' ?>">
 
-            <button class="btn btn-dark w-100 mb-3" type="submit">Create Account</button>
+            <button class="btn btn-dark w-100 my-3" type="submit">Create Account</button>
           </form>
           <p class="small mb-0">Already have an account? <a href="login.php" class="fw-bold">Login</a></p>
         </div>

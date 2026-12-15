@@ -3,17 +3,17 @@
 $envFile = __DIR__ . '/../../.env';
 
 if (!is_file($envFile)) {
-    die('Missing .env file. Copy .env.example to .env and fill in your values.');
+    throw new RuntimeException('Missing .env file. Copy .env.example to .env and fill in your values.');
 }
 
 $env = parse_ini_file($envFile);
 if ($env === false) {
-    die('Could not read .env. Check for typos or unquoted special characters.');
+    throw new RuntimeException('Could not read .env. Check for typos or unquoted special characters.');
 }
 
 foreach (['DB_HOST', 'DB_PORT', 'DB_NAME', 'DB_USER', 'DB_AUTH_USER', 'UPLOAD_DIR'] as $key) {
     if (!isset($env[$key]) || $env[$key] === '') {
-        die("Missing $key in .env");
+        throw new RuntimeException("Missing $key in .env");
     }
 }
 

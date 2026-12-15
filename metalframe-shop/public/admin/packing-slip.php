@@ -83,5 +83,6 @@ if (!$items) {
     </footer>
   </main>
   <script>window.addEventListener('load', () => window.print());</script>
+<?php require __DIR__ . '/../shared/back-to-top.php'; ?>
 </body>
 </html>
