@@ -68,7 +68,7 @@
 
 
   function update() {
-    var old = f.w;
+    var oldWidth = f.w, oldHeight = f.h;
     sizes.forEach(function (s) {
       var option = product(s);
       s.disabled = s.parentElement.hidden = !option;
@@ -86,11 +86,11 @@
     get('printFrame').style.width = Math.round(s.w * ppi) + 'px';
     get('printFrame').style.height = Math.round(s.h * ppi) + 'px';
 
-    f.h = H - 40;
+    f.h = Math.min(H - 40, (W - 40) * s.h / s.w);
     f.w = f.h * s.w / s.h;
     f.x = (W - f.w) / 2;
-    f.y = 20;
-    if (f.w != old) reset(); else draw();
+    f.y = (H - f.h) / 2;
+    if (f.w !== oldWidth || f.h !== oldHeight) reset(); else draw();
   }
 
   document.querySelectorAll('input[name=panel], input[name=size]').forEach(function (r) { r.onchange = update; });

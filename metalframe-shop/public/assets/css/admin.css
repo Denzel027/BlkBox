@@ -84,14 +84,12 @@ dialog::backdrop{background:rgba(10,14,20,.55)}
 .x{width:42px;height:42px;border:1px solid var(--bd2);border-radius:6px;background:none;font-size:20px;cursor:pointer}
 .dp{margin:10px 0 12px;color:var(--mut);font-size:15px}.dlist{margin:0 0 12px;padding-left:20px;font-size:15px}
 dialog label,.lbl{display:block;margin-top:14px;font-size:14px;font-weight:600}
-dialog select,dialog input[type=number],dialog input[type=text]{display:block;width:100%;height:44px;margin-top:8px;padding:0 14px;border:1px solid var(--bd);border-radius:6px;background:var(--chip);font-weight:400}
+dialog select,dialog input[type=number],dialog input[type=text],dialog input[type=password]{display:block;width:100%;height:44px;margin-top:8px;padding:0 14px;border:1px solid var(--bd);border-radius:6px;background:var(--chip);font-weight:400}
 .warn{margin-top:16px;padding:12px 14px;border-radius:6px;background:var(--pending);color:var(--pending-i);font-size:14px;line-height:1.4}
 .derr{margin-top:12px;padding:10px 12px;border-radius:6px;background:#fde8e6;color:#8f2a1f;font-size:14px}
 .dfoot{display:grid;grid-template-columns:100px 1fr;gap:10px;margin-top:16px}
 .pname{margin-top:16px;font-size:18px;font-weight:700}
-.stepper{display:grid;grid-template-columns:62px 1fr 62px;gap:8px;margin-top:8px}.stepper .bx{padding:0}
-.stepper output{display:grid;place-items:center;height:44px;border-radius:6px;background:var(--chip);font-size:20px;font-weight:700}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0 4px}.stack{display:grid;gap:12px}
+.stack{display:grid;gap:12px}
 
 
 .settings{position:fixed;z-index:20;width:240px;padding:18px;border:1px solid var(--bd);border-radius:16px;background:var(--panel);box-shadow:0 12px 40px rgba(0,0,0,.28)}
@@ -108,7 +106,7 @@ dialog input[type=text]:focus{color:var(--ink);background:var(--chip)}
 #audit tr{border-bottom:1px solid var(--bd)}
 #audit tbody tr:last-child{border:0}
 #audit th{position:sticky;top:0;background:var(--hdr)}
-.pager{display:flex;gap:12px;margin-top:18px;align-items:center}
+.pager{display:flex;flex-wrap:wrap;gap:12px;margin-top:18px;align-items:center}
 
 
 .login-page{display:grid;place-items:center;min-height:100vh;padding:24px;box-sizing:border-box}
@@ -119,3 +117,9 @@ dialog input[type=text]:focus{color:var(--ink);background:var(--chip)}
 .login-card input{box-sizing:border-box;width:100%;height:48px;padding:0 16px;border:1px solid var(--bd);border-radius:8px;background:var(--chip);color:var(--ink)}
 .btn-primary{width:100%;height:50px;margin-top:24px;border:0;border-radius:8px;background:var(--prim);color:var(--prim-i);font-weight:700;cursor:pointer}
 .login-error{padding:10px 14px;border-radius:8px;background:#fde8e6;color:#8f2a1f;font-size:14px}
+
+.rev select,.rev input[type=date]{color:var(--ink);background:var(--panel);border:1px solid var(--bd);border-radius:6px;padding:6px 8px;font-size:14px}
+.chart{cursor:crosshair;touch-action:pan-y}
+.chart-marker{stroke:var(--stroke);stroke-dasharray:3 3;vector-effect:non-scaling-stroke}
+.rev output{font-size:14px;font-weight:600;margin-top:12px}
+.pager .bx[aria-disabled=true]{opacity:.55;cursor:default}

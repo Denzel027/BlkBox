@@ -44,6 +44,33 @@
   $$('[data-theme-set]').forEach(function (b) { b.onclick = function () { setTheme(b.dataset.themeSet); }; });
 
 
+  const chart = $('#revenueChart');
+  const slider = $('#revenueDay');
+  if (chart && slider) {
+    const days = JSON.parse(chart.dataset.days);
+    const marker = $('.chart-marker', chart);
+    const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+    function inspectDay(index) {
+      const day = days[index];
+      const x = 400 * index / (days.length - 1);
+      marker.setAttribute('x1', x);
+      marker.setAttribute('x2', x);
+      slider.value = index;
+      const label = day.date + ' · ' + usd.format(day.amount) + ' · ' + day.orders.toLocaleString('en-US') + ' delivered';
+      $('#dailySales').value = label;
+      slider.setAttribute('aria-valuetext', label);
+    }
+    function inspectPointer(event) {
+      const box = chart.getBoundingClientRect();
+      const fraction = Math.max(0, Math.min(1, (event.clientX - box.left) / box.width));
+      inspectDay(Math.round(fraction * (days.length - 1)));
+    }
+    chart.addEventListener('pointermove', inspectPointer);
+    chart.addEventListener('pointerdown', inspectPointer);
+    slider.addEventListener('input', function () { inspectDay(slider.valueAsNumber); });
+    inspectDay(slider.valueAsNumber);
+  }
+
   var panel = $('#settings'), opener = null;
   function closePanel() { panel.hidden = true; if (opener) { opener.setAttribute('aria-expanded', 'false'); opener = null; } }
   $$('[data-panel]').forEach(function (btn) {
@@ -60,14 +87,11 @@
   document.addEventListener('click', function (e) { if (!panel.hidden && !panel.contains(e.target)) closePanel(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !panel.hidden) { var o = opener; closePanel(); if (o) o.focus(); } });
 
-  /* Popups */
-  var price = 0;
-  function showPrice() { $('#editShow').textContent = '$' + price.toLocaleString('en-US'); $('#editPrice').value = price; }
   $$('[data-open]').forEach(function (b) {
     b.addEventListener('click', function () {
       if (b.dataset.edit) {
         var p = JSON.parse(b.dataset.edit);
-        $('#editId').value = p.id; $('#editName').textContent = p.name; $('#editAv').value = p.available; price = p.price; showPrice();
+        $('#editId').value = p.id; $('#editName').textContent = p.name; $('#editAv').value = p.available; $('#editPrice').value = Number(p.price).toFixed(2);
       }
       document.getElementById(b.dataset.open).showModal();
     });
@@ -79,29 +103,61 @@
     });
   });
   $$('[data-close]').forEach(function (b) { b.onclick = function () { b.closest('dialog').close(); }; });
-  $$('[data-step]').forEach(function (b) { b.onclick = function () { price = Math.max(0, price + +b.dataset.step); showPrice(); }; });
-  $$('[data-set]').forEach(function (b) { b.onclick = function () { $('#editAv').value = b.dataset.set; }; });
-
-  /* Save product / Add product */
-  $$('form[data-post]').forEach(function (f) {
-    f.addEventListener('submit', function (e) {
-      e.preventDefault();
-      var err = $('.derr', f); err.hidden = true;
-      fetch('product_action.php', { method: 'POST', body: new FormData(f) })
-        .then(function (r) { if (r.redirected) { location.assign('../login.php'); return {ok:false, msg:'Sign in again.'}; } return r.json(); })
-        .then(function (j) { if (j.ok) location.reload(); else { err.textContent = j.msg; err.hidden = false; } })
-        .catch(function () { err.textContent = 'Could not save. Try again.'; err.hidden = false; });
+  $$('form[data-post]').forEach(function (form) {
+    const error = $('.derr', form);
+    const button = $('button[type=submit]', form);
+    const password = form.elements.password;
+    form.closest('dialog').addEventListener('close', function () {
+      password.value = '';
+      error.hidden = true;
+    });
+    form.addEventListener('submit', async function (event) {
+      event.preventDefault();
+      if (button.disabled) return;
+      const price = form.elements.price;
+      if (!/^[0-9]{1,8}(?:\.[0-9]{1,2})?$/.test(price.value.trim()) || Number(price.value) <= 0) {
+        error.textContent = 'Enter $0.01 to $99,999,999.99 using digits and up to two decimal places.';
+        error.hidden = false;
+        price.focus();
+        return;
+      }
+      error.hidden = true;
+      button.disabled = true;
+      try {
+        const data = new FormData(form);
+        password.value = '';
+        const response = await fetch(form.getAttribute('action'), { method: 'POST', body: data });
+        if (response.redirected) return location.assign('../login.php');
+        const result = await response.json();
+        if (result.ok) return location.replace('products.php');
+        error.textContent = result.msg;
+        error.hidden = false;
+        if (response.status === 403) password.focus();
+      } catch {
+        error.textContent = 'Connection interrupted. Refresh the product list before retrying.';
+        error.hidden = false;
+      } finally {
+        button.disabled = false;
+      }
     });
   });
 
-  /* Add product: sizes that are still free for the chosen frame type */
-  var BX = window.BX || {}, af = $('#addFrame'), as = $('#addSize');
-  if (af && BX.free && Object.keys(BX.free).length) {
-    var fill = function () {
-      as.innerHTML = '';
-      (BX.free[af.value] || []).forEach(function (s) { var o = document.createElement('option'); o.value = s[0]; o.textContent = s[1]; as.appendChild(o); });
-    };
-    af.onchange = fill; fill();
+  var BX = window.BX || {}, af = $('#addFrame'), sizes = $('#addSize');
+  if (af) {
+    function toggleSize() {
+      const custom = sizes.value === 'new';
+      $('#newSize').hidden = !custom;
+      $$('#newSize input').forEach(function (input) { input.disabled = !custom; });
+    }
+    function fillSizes() {
+      sizes.replaceChildren();
+      (BX.free[af.value] || []).forEach(function (size) { sizes.add(new Option(size[1], size[0])); });
+      sizes.add(new Option('New size', 'new'));
+      toggleSize();
+    }
+    af.onchange = fillSizes;
+    sizes.onchange = toggleSize;
+    fillSizes();
   }
 
   /* Product inventory: live search and availability filter */

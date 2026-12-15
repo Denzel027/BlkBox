@@ -4,15 +4,29 @@ require_once __DIR__ . '/../../app/helpers/admin_ui.php';
 $counts = [];
 foreach (q('SELECT * FROM public.fn_orders_by_status()') ?? [] as $r) $counts[$r['status']] = (int) $r['orders_count'];
 
-$first = date('Y-m-01');
-$by = [];
-foreach (q('SELECT sale_date, revenue FROM public.fn_sales_report(CAST(:f AS date), CAST(:t AS date))', [':f' => $first, ':t' => date('Y-m-d')]) ?? [] as $s) $by[$s['sale_date']] = (float) $s['revenue'];
+$today = new DateTimeImmutable('today');
+$requested = is_string($_GET['end'] ?? null) && preg_match('/\A\d{4}-\d{2}-\d{2}\z/', $_GET['end']) ? $_GET['end'] : '';
+$end = DateTimeImmutable::createFromFormat('!Y-m-d', $requested);
+if (!$end || $end->format('Y-m-d') !== $requested || $end > $today || $requested < '1900-01-01') $end = $today;
+$ranges = ['month' => 'Month to date', 7 => 'Last 7 days', 30 => 'Last 30 days', 90 => 'Last 90 days'];
+$range = $_GET['range'] ?? 'month';
+if (!is_string($range) || !isset($ranges[$range])) $range = 'month';
+$start = $range === 'month' ? $end->modify('first day of this month') : $end->modify('-' . ((int)$range - 1) . ' days');
+$sales = q('SELECT * FROM public.fn_sales_report(?::date, ?::date)', [$start->format('Y-m-d'), $end->format('Y-m-d')]);
+$byDate = array_column($sales, null, 'sale_date');
 $days = [];
-for ($d = strtotime($first); $d <= strtotime('today'); $d = strtotime('+1 day', $d)) $days[] = $by[date('Y-m-d', $d)] ?? 0;
-if (count($days) < 2) $days[] = $days[0];
-$n = count($days); $mx = max($days) ?: 1; $pts = [];
-foreach ($days as $i => $v) $pts[] = round($i / ($n - 1) * 400, 1) . ' ' . round(96 - $v / $mx * 80, 1);
-$line = 'M' . implode(' L', $pts);
+for ($date = $start; $date <= $end; $date = $date->modify('+1 day')) {
+    $sale = $byDate[$date->format('Y-m-d')] ?? [];
+    $days[] = ['date' => $date->format('M j'), 'amount' => (float)($sale['revenue'] ?? 0), 'orders' => (int)($sale['orders_count'] ?? 0)];
+}
+$last = count($days) - 1;
+$max = max(array_column($days, 'amount')) ?: 1;
+$points = [];
+foreach ($days as $i => $day) {
+    $points[] = ($last ? round(400 * $i / $last, 2) : 200) . ' ' . round(96 - 86 * $day['amount'] / $max, 2);
+}
+$line = 'M' . implode(' L', $points);
+$lastDay = $days[$last];
 
 $orders = [];
 foreach (q('SELECT * FROM public.fn_admin_find_orders(NULL::text, NULL::text, 4, 0)') ?? [] as $r) $orders[] = order_view(array_values($r));
@@ -22,12 +36,31 @@ admin_head('overview');
     <div class="ov row gx-4">
       <div class="col-lg-5 mb-4 mb-lg-0"><section class="rev">
         <h2>Delivered revenue</h2>
-        <p class="big fs-2"><?= h(money(array_sum($days))) ?></p>
-        <p class="small"><?= date('M j', strtotime($first)) . '–' . date('j, Y') ?> · Month to date</p>
-        <svg class="chart" viewBox="0 0 400 100" preserveAspectRatio="none" role="img" aria-label="Delivered revenue per day this month">
-          <path class="area" d="<?= $line ?> L400 100 L0 100 Z"/><path class="line" d="<?= $line ?>"/>
+        <form method="get" class="d-flex gap-2 flex-wrap mt-2">
+          <select name="range" aria-label="Reporting period">
+            <?php foreach ($ranges as $key => $label): ?>
+              <option value="<?= $key ?>" <?= (string)$key === $range ? 'selected' : '' ?>><?= $label ?></option>
+            <?php endforeach; ?>
+          </select>
+          <label class="small">Ending <input type="date" name="end" min="1900-01-01" max="<?= $today->format('Y-m-d') ?>" value="<?= $end->format('Y-m-d') ?>" required></label>
+          <button type="submit" class="bx">Apply</button>
+        </form>
+        <p class="big fs-2"><?= h(money(array_sum(array_column($days, 'amount')))) ?></p>
+        <p class="small"><?= $start->format('M j, Y') ?> – <?= $end->format('M j, Y') ?> · Manila time</p>
+        <?php if (!$sales): ?><p class="small">No deliveries during this period.</p><?php endif; ?>
+        <svg id="revenueChart" class="chart" viewBox="0 0 400 100" preserveAspectRatio="none" role="img" aria-label="Daily delivered revenue" data-days="<?= h(json_encode($days)) ?>">
+          <?php if ($last): ?>
+            <path class="area" d="<?= $line ?> L400 100 L0 100 Z"/><path class="line" d="<?= $line ?>"/>
+          <?php else: ?>
+            <circle cx="200" cy="<?= 96 - 86 * $lastDay['amount'] / $max ?>" r="4" fill="var(--stroke)"/>
+          <?php endif; ?>
+          <line class="chart-marker" x1="<?= $last ? 400 : 200 ?>" x2="<?= $last ? 400 : 200 ?>" y1="0" y2="100"/>
         </svg>
-        <div class="xs"><span><?= date('M j', strtotime($first)) ?></span><span><?= date('M j', strtotime($first . ' +' . intdiv($n - 1, 2) . ' days')) ?></span><span><?= date('M j') ?></span></div>
+        <?php if ($last): ?>
+          <div class="xs"><span><?= $days[0]['date'] ?></span><?php if ($last > 1): ?><span><?= $days[intdiv($last, 2)]['date'] ?></span><?php endif; ?><span><?= $lastDay['date'] ?></span></div>
+          <input type="range" class="form-range mt-1" id="revenueDay" min="0" max="<?= $last ?>" value="<?= $last ?>" aria-label="Inspect daily revenue">
+        <?php endif; ?>
+        <output id="dailySales"><?= $lastDay['date'] ?> · <?= money($lastDay['amount']) ?> · <?= number_format($lastDay['orders']) ?> delivered</output>
       </section></div>
       <div class="col-lg-7"><section>
         <h2>Order summary</h2>

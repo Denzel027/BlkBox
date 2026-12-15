@@ -9,8 +9,6 @@ foreach (q('SELECT * FROM public.fn_get_frame_types()') ?? [] as $r) { $v = arra
 foreach (q('SELECT * FROM public.fn_get_size_options()') ?? [] as $r) { $v = array_values($r); $sizes[$v[0]] = $v[1]; }
 $free = [];
 foreach ($frames as $fid => $fname) foreach ($sizes as $sid => $slabel) if (empty($have[$fid . '-' . $sid])) $free[$fid][] = [$sid, dims($slabel)];
-$words = [1 => 'one', 2 => 'two', 3 => 'three', 4 => 'four', 5 => 'five', 6 => 'six', 7 => 'seven', 8 => 'eight', 9 => 'nine', 10 => 'ten', 11 => 'eleven', 12 => 'twelve'];
-$combos = count($frames) * count($sizes);
 $f = $_GET['f'] ?? 'all';
 
 admin_head('products');
@@ -47,35 +45,42 @@ if (!empty($_SESSION['inventory_saved'])) {
     </div>
 
 <dialog id="m-add">
-  <form data-post>
+  <form method="post" action="product_action.php" data-post>
     <input type="hidden" name="csrf" value="<?= h(csrf_token()) ?>"><input type="hidden" name="action" value="add">
     <div class="dh"><h2>Add product</h2><button class="x" type="button" data-close aria-label="Close">×</button></div>
-    <p class="dp">Create a product using an existing frame type and size option.</p>
-    <label>Frame type<select name="frame_type_id" id="addFrame" <?= $free ? '' : 'disabled' ?>>
-      <?php if ($free): foreach ($free as $fid => $x): ?><option value="<?= (int) $fid ?>"><?= h($frames[$fid]) ?></option><?php endforeach; else: ?><option><?= h(implode(' or ', $frames)) ?></option><?php endif; ?></select></label>
-    <label>Size option<select name="size_id" id="addSize" <?= $free ? '' : 'disabled' ?>>
-      <?php if (!$free): ?><option><?= h(implode(', ', array_map('dims', $sizes))) ?></option><?php endif; ?></select></label>
-    <label>Price<input name="price" type="number" min="0" step="1" placeholder="Enter a non-negative price" required <?= $free ? '' : 'disabled' ?>></label>
-    <label>Availability<select name="available" <?= $free ? '' : 'disabled' ?>><option value="1">Available</option><option value="0">Unavailable</option></select></label>
-    <?php if (!$free): ?><p class="warn">All <?= $words[$combos] ?? $combos ?> frame and size combinations already exist. Add a frame type or size option first.</p><?php endif; ?>
-    <p class="derr" hidden></p>
-    <div class="dfoot"><button class="bx" type="button" data-close>Close</button><button class="bx prim" type="submit" <?= $free ? '' : 'disabled' ?>>Add product</button></div>
+    <label>Frame type<select name="frame_type_id" id="addFrame" required>
+      <?php foreach ($frames as $fid => $name): ?>
+        <option value="<?= (int)$fid ?>"><?= h($name) ?></option>
+      <?php endforeach; ?>
+    </select></label>
+    <label>Print size<select name="size_id" id="addSize" required><option value="new">New size</option></select></label>
+    <div id="newSize">
+      <div class="row gx-2">
+        <label class="col-6">Width (inches)<input type="number" name="width" min="1" max="999" step="1" placeholder="18" required></label>
+        <label class="col-6">Height (inches)<input type="number" name="height" min="1" max="999" step="1" placeholder="24" required></label>
+      </div>
+      <p class="dp">Use whole inches. Existing products can be changed with Edit product.</p>
+    </div>
+    <label>Price (USD)<input name="price" type="text" inputmode="decimal" placeholder="49.95" required></label>
+    <label>Availability<select name="available"><option value="1">Available</option><option value="0">Unavailable</option></select></label>
+    <label>Confirm admin password<input name="password" type="password" autocomplete="current-password" required></label>
+    <p class="derr" role="alert" hidden></p>
+    <div class="dfoot"><button class="bx" type="button" data-close>Close</button><button class="bx prim" type="submit">Add product</button></div>
   </form>
 </dialog>
 
 <dialog id="m-edit">
-  <form data-post>
+  <form method="post" action="product_action.php" data-post>
     <input type="hidden" name="csrf" value="<?= h(csrf_token()) ?>"><input type="hidden" name="action" value="edit">
-    <input type="hidden" name="id" id="editId"><input type="hidden" name="price" id="editPrice">
+    <input type="hidden" name="id" id="editId">
     <div class="dh"><h2>Edit product</h2><button class="x" type="button" data-close aria-label="Close">×</button></div>
     <p class="dp">Update the price or sales availability.</p>
     <p class="pname" id="editName"></p>
-    <span class="lbl">Price</span>
-    <div class="stepper"><button class="bx" type="button" data-step="-10">−$10</button><output id="editShow"></output><button class="bx" type="button" data-step="10">+$10</button></div>
+    <label>Price (USD)<input name="price" id="editPrice" type="text" inputmode="decimal" required></label>
     <label>Availability<select name="available" id="editAv"><option value="1">Available</option><option value="0">Unavailable</option></select></label>
-    <div class="two"><button class="bx" type="button" data-set="1">Set available</button><button class="bx" type="button" data-set="0">Set unavailable</button></div>
     <p class="dp">Unavailable products stay in the catalog and are hidden from sale.</p>
-    <p class="derr" hidden></p>
+    <label>Confirm admin password<input name="password" type="password" autocomplete="current-password" required></label>
+    <p class="derr" role="alert" hidden></p>
     <div class="dfoot"><button class="bx" type="button" data-close>Cancel</button><button class="bx prim" type="submit">Save product</button></div>
   </form>
 </dialog>

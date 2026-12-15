@@ -37,13 +37,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $st = $_GET['status'] ?? '';
 if (!in_array($st, ['Pending', 'Processing', 'Shipped', 'Delivered', 'Cancelled'], true)) $st = '';
-$qs = trim($_GET['q'] ?? '');
-
-$page = max(1, min(10000000, (int)($_GET['page'] ?? 1)));
-$offset = ($page - 1) * 6;
-$rows = q('SELECT * FROM public.fn_admin_find_orders(?, ?, 7, ?)', [$st ?: null, $qs === '' ? null : $qs, $offset]);
-$next = count($rows) > 6;
-$orders = array_map(fn($r) => order_view(array_values($r)), array_slice($rows, 0, 6));
+$qs = is_string($_GET['q'] ?? null) ? trim($_GET['q']) : '';
+$total = null;
+if ($qs === '') {
+    $counts = array_column(q('SELECT * FROM public.fn_orders_by_status()'), 'orders_count', 'status');
+    $total = $st === '' ? array_sum($counts) : (int)($counts[$st] ?? 0);
+}
+[$rows, $page, $next, $last] = admin_page(6, fn($offset) => q(
+    'SELECT * FROM public.fn_admin_find_orders(?, ?, 7, ?)',
+    [$st ?: null, $qs === '' ? null : $qs, $offset]
+), $total);
+$orders = array_map(fn($r) => order_view(array_values($r)), $rows);
 $link = fn($status, $number = 1) => 'orders.php?' . http_build_query(['status' => $status, 'q' => $qs, 'page' => $number]);
 
 admin_head('orders');
@@ -70,9 +74,5 @@ admin_head('orders');
       <a class="bx" href="export.php?<?= h(http_build_query(array_filter(['status' => $st, 'q' => $qs]))) ?>">Export orders</a>
     </div>
     <?php order_table($orders, true); ?>
-<nav class="pager" aria-label="Orders">
-  <?php if ($page > 1): ?><a class="bx" href="<?= h($link($st, $page - 1)) ?>">Previous</a><?php endif; ?>
-  <span>Page <?= $page ?></span>
-  <?php if ($next): ?><a class="bx" href="<?= h($link($st, $page + 1)) ?>">Next</a><?php endif; ?>
-</nav>
+<?php admin_pager($page, $next, $last, fn($number) => $link($st, $number)); ?>
 <?php admin_foot();

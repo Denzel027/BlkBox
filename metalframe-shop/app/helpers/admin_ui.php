@@ -147,6 +147,49 @@ function order_dialog($o, $editable)
   <?php
 }
 
+function admin_page(int $size, callable $fetch, ?int $total = null): array
+{
+  $requested = $_GET['page'] ?? 1;
+  $page = max(1, min(10000000, filter_var($requested, FILTER_VALIDATE_INT) ?: 1));
+  $last = $total === null ? null : max(1, (int)ceil($total / $size));
+  if ($last !== null) {
+    $page = $requested === 'last' ? $last : min($last, $page);
+  }
+  $rows = $fetch(($page - 1) * $size);
+  if ($last === null && ($requested === 'last' || ($page > 1 && !$rows))) {
+    $low = 1;
+    $high = 2;
+    while ($high < 10000000 && $fetch(($high - 1) * $size)) {
+      $low = $high;
+      $high = min(10000000, $high * 2);
+    }
+    while ($high > $low + 1) {
+      $mid = intdiv($low + $high, 2);
+      if ($fetch(($mid - 1) * $size)) $low = $mid;
+      else $high = $mid;
+    }
+    $page = $last = $low;
+    $rows = $fetch(($page - 1) * $size);
+  }
+  $next = count($rows) > $size;
+  return [array_slice($rows, 0, $size), $page, $next, $next ? $last : $page];
+}
+
+function admin_pager(int $page, bool $next, ?int $last, callable $link)
+{
+  $button = function ($label, $target, $enabled) use ($link) {
+    if ($enabled) echo '<a class="bx" href="' . h($link($target)) . '">' . $label . '</a>';
+    else echo '<span class="bx" aria-disabled="true">' . $label . '</span>';
+  };
+  echo '<nav class="pager" aria-label="Results pages">';
+  $button('First', 1, $page > 1);
+  $button('Previous', $page - 1, $page > 1);
+  echo '<span aria-current="page">Page ' . number_format($page) . ($last ? ' of ' . number_format($last) : '') . '</span>';
+  $button('Next', $page + 1, $next);
+  $button('Last', 'last', $next);
+  echo '</nav>';
+}
+
 function admin_head($page)
 {
   $T = ['overview' => ['Overview', ''],

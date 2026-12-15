@@ -2,8 +2,9 @@
 require_once __DIR__ . '/../../app/helpers/admin_ui.php';
 
 $search = is_string($_GET['q'] ?? null) ? mb_substr(trim($_GET['q']), 0, 100) : '';
-$page = max(1, min(10000000, (int)($_GET['page'] ?? 1)));
-$events = q('SELECT * FROM public.fn_audit_history(?, ?)', [$search, ($page - 1) * 15]);
+[$events, $page, $next, $last] = admin_page(15, fn($offset) => q(
+    'SELECT * FROM public.fn_audit_history(?, ?)', [$search, $offset]
+));
 $link = fn($number) => 'audit.php?' . http_build_query(['q' => $search, 'page' => $number]);
 
 admin_head('audit');
@@ -24,7 +25,7 @@ admin_head('audit');
       <table>
         <thead><tr class="d-none d-md-table-row"><th>When</th><th>Changed by</th><th>Record</th><th>Action</th><th>What changed</th></tr></thead>
         <tbody>
-        <?php foreach (array_slice($events, 0, 15) as $event):
+        <?php foreach ($events as $event):
           $time = new DateTimeImmutable($event['changed_at']);
           $time = $time->setTimezone(new DateTimeZone('Asia/Manila'));
           $order = $event['order_ref'];
@@ -51,10 +52,6 @@ admin_head('audit');
       </table>
     </div>
   <?php endif; ?>
-  <nav class="pager" aria-label="Audit log pages">
-    <?php if ($page > 1): ?><a class="bx" href="<?= h($link($page - 1)) ?>">Previous</a><?php endif; ?>
-    <span>Page <?= $page ?></span>
-    <?php if (count($events) > 15): ?><a class="bx" href="<?= h($link($page + 1)) ?>">Next</a><?php endif; ?>
-  </nav>
+  <?php admin_pager($page, $next, $last, $link); ?>
 </section>
 <?php admin_foot();
