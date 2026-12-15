@@ -33,6 +33,8 @@ if ($action === 'add') {
         $width = product_integer('width', 'Enter a whole width from 1 to 999 inches.', 999);
         $height = product_integer('height', 'Enter a whole height from 1 to 999 inches.', 999);
         $label = $width . 'x' . $height;
+    } elseif (is_string($_POST['size_id'] ?? null) && preg_match('/\A[1-9]\d{0,2}x[1-9]\d{0,2}\z/', $_POST['size_id'])) {
+        $label = $_POST['size_id'];
     } else {
         $size = product_integer('size_id', 'Choose a print size.');
     }
@@ -42,22 +44,24 @@ if ($action === 'add') {
     fail('Unknown product action.');
 }
 
-$password = $_POST['password'] ?? '';
-if (!is_string($password) || $password === '') fail('Enter your admin password.');
-$auth = Database::connection('auth');
-$account = throttle_key('account', strtolower($_SESSION['admin_name']));
-$source = throttle_key('source', $_SERVER['REMOTE_ADDR'] ?? '');
-if (!login_allowed($auth, $source, LOGIN_SOURCE_LIMIT) || !login_allowed($auth, $account, LOGIN_ACCOUNT_LIMIT)) {
-    fail('Too many attempts. Wait a minute and try again.', 429);
+if ($action === 'edit') {
+    $password = $_POST['password'] ?? '';
+    if (!is_string($password) || $password === '') fail('Enter your admin password.');
+    $auth = Database::connection('auth');
+    $account = throttle_key('account', strtolower($_SESSION['admin_name']));
+    $source = throttle_key('source', $_SERVER['REMOTE_ADDR'] ?? '');
+    if (!login_allowed($auth, $source, LOGIN_SOURCE_LIMIT) || !login_allowed($auth, $account, LOGIN_ACCOUNT_LIMIT)) {
+        fail('Too many attempts. Wait a minute and try again.', 429);
+    }
+    $identity = $auth->prepare('SELECT id, kind, password_hash FROM public.fn_login_identity(?)');
+    $identity->execute([$_SESSION['admin_name']]);
+    $admin = $identity->fetch();
+    if (!$admin || $admin['kind'] !== 'admin' || (int)$admin['id'] !== (int)$_SESSION['admin_id']
+        || !password_verify($password, $admin['password_hash'])) {
+        fail('Incorrect admin password. Please try again.', 403);
+    }
+    login_succeeded($auth, $account, $source);
 }
-$identity = $auth->prepare('SELECT id, kind, password_hash FROM public.fn_login_identity(?)');
-$identity->execute([$_SESSION['admin_name']]);
-$admin = $identity->fetch();
-if (!$admin || $admin['kind'] !== 'admin' || (int)$admin['id'] !== (int)$_SESSION['admin_id']
-    || !password_verify($password, $admin['password_hash'])) {
-    fail('Incorrect admin password. Please try again.', 403);
-}
-login_succeeded($auth, $account, $source);
 
 $db = db();
 try {

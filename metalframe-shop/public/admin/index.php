@@ -36,14 +36,19 @@ admin_head('overview');
     <div class="ov row gx-4">
       <div class="col-lg-5 mb-4 mb-lg-0"><section class="rev">
         <h2>Delivered revenue</h2>
-        <form method="get" class="d-flex gap-2 flex-wrap mt-2">
-          <select name="range" aria-label="Reporting period">
-            <?php foreach ($ranges as $key => $label): ?>
-              <option value="<?= $key ?>" <?= (string)$key === $range ? 'selected' : '' ?>><?= $label ?></option>
-            <?php endforeach; ?>
-          </select>
-          <label class="small">Ending <input type="date" name="end" min="1900-01-01" max="<?= $today->format('Y-m-d') ?>" value="<?= $end->format('Y-m-d') ?>" required></label>
-          <button type="submit" class="bx">Apply</button>
+        <nav class="chart-periods" aria-label="Revenue period">
+          <?php foreach ($ranges as $key => $label): ?>
+            <a href="?<?= h(http_build_query(['range' => $key, 'end' => $end->format('Y-m-d')])) ?>"
+               aria-label="<?= h($label) ?>" <?= (string)$key === $range ? 'aria-current="true"' : '' ?>>
+              <?= $key === 'month' ? 'Month to date' : $key . 'D' ?>
+            </a>
+          <?php endforeach; ?>
+        </nav>
+        <form method="get" class="chart-date">
+          <input type="hidden" name="range" value="<?= h($range) ?>">
+          <label for="reportEnd">Ending</label>
+          <input id="reportEnd" type="date" name="end" min="1900-01-01" max="<?= $today->format('Y-m-d') ?>" value="<?= $end->format('Y-m-d') ?>" required>
+          <button type="submit" class="bx prim">Apply</button>
         </form>
         <p class="big fs-2"><?= h(money(array_sum(array_column($days, 'amount')))) ?></p>
         <p class="small"><?= $start->format('M j, Y') ?> – <?= $end->format('M j, Y') ?> · Manila time</p>

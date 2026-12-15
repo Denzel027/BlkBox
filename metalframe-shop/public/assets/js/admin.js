@@ -87,17 +87,31 @@
   document.addEventListener('click', function (e) { if (!panel.hidden && !panel.contains(e.target)) closePanel(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !panel.hidden) { var o = opener; closePanel(); if (o) o.focus(); } });
 
-  $$('[data-open]').forEach(function (b) {
-    b.addEventListener('click', function () {
-      if (b.dataset.edit) {
-        var p = JSON.parse(b.dataset.edit);
-        $('#editId').value = p.id; $('#editName').textContent = p.name; $('#editAv').value = p.available; $('#editPrice').value = Number(p.price).toFixed(2);
+  const editDialog = $('#m-edit');
+  if (editDialog && editDialog.open && editDialog.showModal) {
+    editDialog.close();
+    editDialog.showModal();
+    $('#editPrice').focus();
+  }
+  $$('[data-open]').forEach(function (button) {
+    button.addEventListener('click', function (event) {
+      const dialog = document.getElementById(button.dataset.open);
+      if (!dialog || !dialog.showModal || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (button.dataset.edit) {
+        const product = JSON.parse(button.dataset.edit);
+        $('#editId').value = product.id;
+        $('#editName').textContent = product.name;
+        $('#editAv').value = product.available;
+        $('#editPrice').value = Number(product.price).toFixed(2);
       }
-      document.getElementById(b.dataset.open).showModal();
+      dialog.showModal();
+      event.preventDefault();
+      if (button.dataset.edit) $('#editPrice').select();
     });
   });
   $$('dialog').forEach(function (d) {
     d.addEventListener('click', function (e) {
+      if (e.target !== d) return;
       var r = d.getBoundingClientRect();
       if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) d.close();
     });
@@ -108,7 +122,7 @@
     const button = $('button[type=submit]', form);
     const password = form.elements.password;
     form.closest('dialog').addEventListener('close', function () {
-      password.value = '';
+      if (password) password.value = '';
       error.hidden = true;
     });
     form.addEventListener('submit', async function (event) {
@@ -125,14 +139,14 @@
       button.disabled = true;
       try {
         const data = new FormData(form);
-        password.value = '';
+        if (password) password.value = '';
         const response = await fetch(form.getAttribute('action'), { method: 'POST', body: data });
         if (response.redirected) return location.assign('../login.php');
         const result = await response.json();
         if (result.ok) return location.replace('products.php');
         error.textContent = result.msg;
         error.hidden = false;
-        if (response.status === 403) password.focus();
+        if (password && response.status === 403) password.focus();
       } catch {
         error.textContent = 'Connection interrupted. Refresh the product list before retrying.';
         error.hidden = false;
@@ -150,9 +164,13 @@
       $$('#newSize input').forEach(function (input) { input.disabled = !custom; });
     }
     function fillSizes() {
-      sizes.replaceChildren();
-      (BX.free[af.value] || []).forEach(function (size) { sizes.add(new Option(size[1], size[0])); });
-      sizes.add(new Option('New size', 'new'));
+      const used = BX.used[af.value] || [];
+      Array.from(sizes.options).forEach(function (option) {
+        if (!option.value || option.value === 'new') return;
+        option.disabled = used.includes(option.value);
+        option.textContent = option.value.replace('x', ' × ') + (option.disabled ? ' (already listed)' : '');
+      });
+      if (used.includes(sizes.value)) sizes.value = '';
       toggleSize();
     }
     af.onchange = fillSizes;

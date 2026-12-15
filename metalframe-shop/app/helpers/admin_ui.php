@@ -208,7 +208,7 @@ function admin_head($page)
   <title><?= h($title) ?> | BLKBOX Studio</title>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-  <link href="../assets/css/admin.css" rel="stylesheet">
+  <link href="../assets/css/admin.css?v=<?= filemtime(__DIR__ . '/../../public/assets/css/admin.css') ?>" rel="stylesheet">
   <script>try{document.documentElement.dataset.theme=localStorage.getItem('bx-theme')||'light'}catch(e){}</script>
 </head>
 <body data-expires="<?= min($_SESSION['admin_since'] + 28800, $_SESSION['admin_seen'] + 900) - time() ?>">
@@ -259,7 +259,7 @@ function admin_foot($lead = '', $after = '')
   <form method="post" action="../logout.php"><input type="hidden" name="csrf" value="<?= h(csrf_token()) ?>"><button type="submit" class="s-out">Log out</button></form>
 </div>
 <?php require __DIR__ . '/../../public/shared/back-to-top.php'; ?>
-<script src="../assets/js/admin.js"></script>
+<script src="../assets/js/admin.js?v=<?= filemtime(__DIR__ . '/../../public/assets/js/admin.js') ?>"></script>
 </body>
 </html>
 <?php

@@ -118,7 +118,15 @@ dialog input[type=text]:focus{color:var(--ink);background:var(--chip)}
 .btn-primary{width:100%;height:50px;margin-top:24px;border:0;border-radius:8px;background:var(--prim);color:var(--prim-i);font-weight:700;cursor:pointer}
 .login-error{padding:10px 14px;border-radius:8px;background:#fde8e6;color:#8f2a1f;font-size:14px}
 
-.rev select,.rev input[type=date]{color:var(--ink);background:var(--panel);border:1px solid var(--bd);border-radius:6px;padding:6px 8px;font-size:14px}
+.chart-periods{display:grid;grid-template-columns:1.9fr repeat(3,1fr);gap:3px;padding:4px;background:var(--panel);border:1px solid var(--bd);border-radius:12px;margin:16px 0 12px}
+.chart-periods a{display:grid;place-items:center;border-radius:8px;min-height:36px;padding:4px;font-size:13px;font-weight:600;text-align:center}
+.chart-periods a:hover{background:var(--tint);color:var(--tint-i)}
+.chart-periods a[aria-current]{background:var(--prim);color:var(--prim-i)}
+.chart-date{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;font-size:13px;font-weight:600}
+.chart-date input{flex:1;min-width:8.5rem;color:var(--ink);background:var(--panel);border:1px solid var(--bd);border-radius:8px;padding:0 8px;height:38px}
+[data-theme=dark] .chart-date input{color-scheme:dark}
+.chart-date .bx{height:38px;padding:0 14px;border-radius:8px}
+.chart-date .bx:hover{filter:brightness(1.1)}
 .chart{cursor:crosshair;touch-action:pan-y}
 .chart-marker{stroke:var(--stroke);stroke-dasharray:3 3;vector-effect:non-scaling-stroke}
 .rev output{font-size:14px;font-weight:600;margin-top:12px}

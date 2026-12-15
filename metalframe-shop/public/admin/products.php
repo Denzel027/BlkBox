@@ -3,12 +3,17 @@ require_once __DIR__ . '/../../app/helpers/admin_ui.php';
 
 $cat = catalog();
 $avail = count(array_filter($cat, fn($p) => isav($p[7])));
-$frames = []; $sizes = []; $have = [];
-foreach ($cat as $p) { $frames[$p[1]] = $p[2]; $sizes[$p[4]] = $p[5]; $have[$p[1] . '-' . $p[4]] = true; }
-foreach (q('SELECT * FROM public.fn_get_frame_types()') ?? [] as $r) { $v = array_values($r); $frames[$v[0]] = $v[1]; }
-foreach (q('SELECT * FROM public.fn_get_size_options()') ?? [] as $r) { $v = array_values($r); $sizes[$v[0]] = $v[1]; }
-$free = [];
-foreach ($frames as $fid => $fname) foreach ($sizes as $sid => $slabel) if (empty($have[$fid . '-' . $sid])) $free[$fid][] = [$sid, dims($slabel)];
+$frames = array_column(q('SELECT * FROM public.fn_get_frame_types()'), 'name', 'frame_type_id');
+$sizes = array_column(q('SELECT * FROM public.fn_get_size_options()'), 'label');
+$presets = array_unique(array_merge($sizes, ['4x6', '5x7', '6x8', '8x8', '8x10', '10x10', '11x14', '12x12', '12x18', '16x20', '16x24', '18x24', '20x30', '24x36']));
+natsort($presets);
+$used = [];
+$selected = null;
+$editId = filter_var($_GET['edit'] ?? null, FILTER_VALIDATE_INT);
+foreach ($cat as $product) {
+  $used[$product[1]][] = $product[5];
+  if ((int)$product[0] === $editId) $selected = $product;
+}
 $f = $_GET['f'] ?? 'all';
 
 admin_head('products');
@@ -39,7 +44,7 @@ if (!empty($_SESSION['inventory_saved'])) {
           <span class="d-none d-lg-block col-lg-2"><?= h($sz) ?></span>
           <span class="p-m1 d-lg-none col-8"><?= h($p[2] . ' · ' . $sz) ?></span><b class="p-pr col-4 col-lg-2 text-end text-lg-start"><?= h(money($p[6])) ?></b><span class="p-m2 d-lg-none col-12">ID <?= (int) $p[0] ?> · <?= h($p[3]) ?></span>
           <span class="c-st col-12 col-lg-2 d-flex justify-content-between justify-content-lg-center align-items-center"><em class="d-lg-none">Status</em><span class="pill <?= $ok ? 'shipped' : 'pending' ?>"><?= $ok ? 'Available' : 'Unavailable' ?></span></span>
-          <span class="p-ac mt-2 mt-lg-0 col-12 col-lg-2"><button class="bx" type="button" data-open="m-edit" data-edit="<?= htmlspecialchars($edit, ENT_QUOTES) ?>">Edit product</button></span>
+          <span class="p-ac mt-2 mt-lg-0 col-12 col-lg-2"><a class="bx" href="products.php?edit=<?= (int)$p[0] ?>#m-edit" data-open="m-edit" data-edit="<?= h($edit) ?>" aria-haspopup="dialog">Edit product</a></span>
         </div>
       <?php endforeach; ?>
     </div>
@@ -53,31 +58,38 @@ if (!empty($_SESSION['inventory_saved'])) {
         <option value="<?= (int)$fid ?>"><?= h($name) ?></option>
       <?php endforeach; ?>
     </select></label>
-    <label>Print size<select name="size_id" id="addSize" required><option value="new">New size</option></select></label>
-    <div id="newSize">
+    <label>Print size (inches)
+      <select name="size_id" id="addSize" required>
+        <option value="" disabled selected>Choose a size</option>
+        <?php foreach ($presets as $preset): ?>
+          <option value="<?= h($preset) ?>"><?= h(dims($preset)) ?></option>
+        <?php endforeach; ?>
+        <option value="new">Custom size</option>
+      </select>
+    </label>
+    <div id="newSize" hidden>
       <div class="row gx-2">
-        <label class="col-6">Width (inches)<input type="number" name="width" min="1" max="999" step="1" placeholder="18" required></label>
-        <label class="col-6">Height (inches)<input type="number" name="height" min="1" max="999" step="1" placeholder="24" required></label>
+        <label class="col-6">Width (inches)<input type="number" name="width" min="1" max="999" step="1" placeholder="18" disabled required></label>
+        <label class="col-6">Height (inches)<input type="number" name="height" min="1" max="999" step="1" placeholder="24" disabled required></label>
       </div>
       <p class="dp">Use whole inches. Existing products can be changed with Edit product.</p>
     </div>
     <label>Price (USD)<input name="price" type="text" inputmode="decimal" placeholder="49.95" required></label>
     <label>Availability<select name="available"><option value="1">Available</option><option value="0">Unavailable</option></select></label>
-    <label>Confirm admin password<input name="password" type="password" autocomplete="current-password" required></label>
     <p class="derr" role="alert" hidden></p>
     <div class="dfoot"><button class="bx" type="button" data-close>Close</button><button class="bx prim" type="submit">Add product</button></div>
   </form>
 </dialog>
 
-<dialog id="m-edit">
+<dialog id="m-edit" <?= $selected ? 'open' : '' ?>>
   <form method="post" action="product_action.php" data-post>
     <input type="hidden" name="csrf" value="<?= h(csrf_token()) ?>"><input type="hidden" name="action" value="edit">
-    <input type="hidden" name="id" id="editId">
+    <input type="hidden" name="id" id="editId" value="<?= (int)($selected[0] ?? 0) ?>">
     <div class="dh"><h2>Edit product</h2><button class="x" type="button" data-close aria-label="Close">×</button></div>
     <p class="dp">Update the price or sales availability.</p>
-    <p class="pname" id="editName"></p>
-    <label>Price (USD)<input name="price" id="editPrice" type="text" inputmode="decimal" required></label>
-    <label>Availability<select name="available" id="editAv"><option value="1">Available</option><option value="0">Unavailable</option></select></label>
+    <p class="pname" id="editName"><?= $selected ? h($selected[2] . ' · ' . dims($selected[5])) : '' ?></p>
+    <label>Price (USD)<input name="price" id="editPrice" value="<?= h($selected[6] ?? '') ?>" type="text" inputmode="decimal" required></label>
+    <label>Availability<select name="available" id="editAv"><option value="1">Available</option><option value="0" <?= $selected && !isav($selected[7]) ? 'selected' : '' ?>>Unavailable</option></select></label>
     <p class="dp">Unavailable products stay in the catalog and are hidden from sale.</p>
     <label>Confirm admin password<input name="password" type="password" autocomplete="current-password" required></label>
     <p class="derr" role="alert" hidden></p>
@@ -95,5 +107,5 @@ if (!empty($_SESSION['inventory_saved'])) {
     <button class="bx" type="button" data-act="clear">Clear filter</button>
   </div>
 </dialog>
-<script>window.BX = <?= json_encode(['free' => $free, 'start' => in_array($f, ['available', 'unavailable'], true) ? $f : 'all']) ?>;</script>
+<script>window.BX = <?= json_encode(['used' => $used, 'start' => in_array($f, ['available', 'unavailable'], true) ? $f : 'all']) ?>;</script>
 <?php admin_foot();
