@@ -91,7 +91,6 @@ if (!empty($_SESSION['inventory_saved'])) {
     <label>Price (USD)<input name="price" id="editPrice" value="<?= h($selected[6] ?? '') ?>" type="text" inputmode="decimal" required></label>
     <label>Availability<select name="available" id="editAv"><option value="1">Available</option><option value="0" <?= $selected && !isav($selected[7]) ? 'selected' : '' ?>>Unavailable</option></select></label>
     <p class="dp">Unavailable products stay in the catalog and are hidden from sale.</p>
-    <label>Confirm admin password<input name="password" type="password" autocomplete="current-password" required></label>
     <p class="derr" role="alert" hidden></p>
     <div class="dfoot"><button class="bx" type="button" data-close>Cancel</button><button class="bx prim" type="submit">Save product</button></div>
   </form>

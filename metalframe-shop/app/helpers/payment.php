@@ -59,5 +59,5 @@ function my_orders(?int $order = null, int $offset = 0): array
 
 function order_date(string $value): string
 {
-    return (new DateTimeImmutable($value))->setTimezone(new DateTimeZone('Asia/Manila'))->format('M j, Y · g:i A');
+    return (new DateTimeImmutable($value))->setTimezone(new DateTimeZone(SHOP_TIMEZONE))->format('M j, Y · g:i A T');
 }

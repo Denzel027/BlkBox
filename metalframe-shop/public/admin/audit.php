@@ -27,11 +27,11 @@ admin_head('audit');
         <tbody>
         <?php foreach ($events as $event):
           $time = new DateTimeImmutable($event['changed_at']);
-          $time = $time->setTimezone(new DateTimeZone('Asia/Manila'));
+          $time = $time->setTimezone(new DateTimeZone(SHOP_TIMEZONE));
           $order = $event['order_ref'];
         ?>
           <tr class="d-block d-md-table-row py-2">
-            <td class="d-block d-md-table-cell py-1 py-md-3 text-nowrap"><?= $time->format('M j, Y') ?> <br class="d-none d-md-block"><small><?= $time->format('g:i:s A') ?></small></td>
+            <td class="d-block d-md-table-cell py-1 py-md-3 text-nowrap"><?= $time->format('M j, Y') ?> <br class="d-none d-md-block"><small><?= $time->format('g:i:s A T') ?></small></td>
             <td class="d-block d-md-table-cell py-1 py-md-3 text-break">
               <span class="d-md-none">By </span><strong><?= h($event['actor']) ?></strong>
               <?php if ($event['actor'] !== $event['database_login']): ?> <br class="d-none d-md-block"><small><?= h($event['database_login']) ?></small><?php endif; ?>

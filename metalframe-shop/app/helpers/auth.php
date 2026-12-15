@@ -4,6 +4,9 @@ if (PHP_SAPI !== 'cli' && !str_contains($_SERVER['SCRIPT_NAME'], '/admin/')) {
     require_once __DIR__ . '/site_errors.php';
 }
 
+const SHOP_TIMEZONE = 'America/Los_Angeles';
+date_default_timezone_set(SHOP_TIMEZONE);
+
 const IDLE_SECONDS = 15 * 60;
 
 function start_session(bool $touch = true)

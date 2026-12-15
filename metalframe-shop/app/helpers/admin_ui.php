@@ -2,7 +2,6 @@
 require_once __DIR__ . '/admin_auth.php';
 require_once __DIR__ . '/../core/AdminDatabase.php';
 require_admin();
-date_default_timezone_set('Asia/Manila');
 
 function db(): PDO
 {
@@ -194,7 +193,7 @@ function admin_head($page)
 {
   $T = ['overview' => ['Overview', ''],
         'orders' => ['All orders', ''],
-        'audit' => ['Audit log', 'Order, payment, account and inventory changes · Manila time'],
+        'audit' => ['Audit log', 'Order, payment, account and inventory changes · Pacific time'],
         'products' => ['Product inventory', 'Manage product price and availability by frame type and size.']];
   [$title, $sub] = $T[$page];
   $on = fn($k) => $page === $k ? ' on" aria-current="page' : '';

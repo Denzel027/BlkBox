@@ -1,7 +1,5 @@
 <?php
 require_once __DIR__ . '/../../app/helpers/admin_ui.php';
-require_once __DIR__ . '/../../app/core/Database.php';
-require_once __DIR__ . '/../../app/helpers/throttle.php';
 header('Content-Type: application/json');
 
 function fail(string $message, int $status = 422): never
@@ -42,25 +40,6 @@ if ($action === 'add') {
     $id = product_integer('id', 'Select a product to edit.');
 } else {
     fail('Unknown product action.');
-}
-
-if ($action === 'edit') {
-    $password = $_POST['password'] ?? '';
-    if (!is_string($password) || $password === '') fail('Enter your admin password.');
-    $auth = Database::connection('auth');
-    $account = throttle_key('account', strtolower($_SESSION['admin_name']));
-    $source = throttle_key('source', $_SERVER['REMOTE_ADDR'] ?? '');
-    if (!login_allowed($auth, $source, LOGIN_SOURCE_LIMIT) || !login_allowed($auth, $account, LOGIN_ACCOUNT_LIMIT)) {
-        fail('Too many attempts. Wait a minute and try again.', 429);
-    }
-    $identity = $auth->prepare('SELECT id, kind, password_hash FROM public.fn_login_identity(?)');
-    $identity->execute([$_SESSION['admin_name']]);
-    $admin = $identity->fetch();
-    if (!$admin || $admin['kind'] !== 'admin' || (int)$admin['id'] !== (int)$_SESSION['admin_id']
-        || !password_verify($password, $admin['password_hash'])) {
-        fail('Incorrect admin password. Please try again.', 403);
-    }
-    login_succeeded($auth, $account, $source);
 }
 
 $db = db();

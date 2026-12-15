@@ -65,8 +65,8 @@
       const fraction = Math.max(0, Math.min(1, (event.clientX - box.left) / box.width));
       inspectDay(Math.round(fraction * (days.length - 1)));
     }
-    chart.addEventListener('pointermove', inspectPointer);
-    chart.addEventListener('pointerdown', inspectPointer);
+    slider.addEventListener('pointermove', inspectPointer);
+    slider.addEventListener('pointerdown', inspectPointer);
     slider.addEventListener('input', function () { inspectDay(slider.valueAsNumber); });
     inspectDay(slider.valueAsNumber);
   }
@@ -120,9 +120,7 @@
   $$('form[data-post]').forEach(function (form) {
     const error = $('.derr', form);
     const button = $('button[type=submit]', form);
-    const password = form.elements.password;
     form.closest('dialog').addEventListener('close', function () {
-      if (password) password.value = '';
       error.hidden = true;
     });
     form.addEventListener('submit', async function (event) {
@@ -139,14 +137,12 @@
       button.disabled = true;
       try {
         const data = new FormData(form);
-        if (password) password.value = '';
         const response = await fetch(form.getAttribute('action'), { method: 'POST', body: data });
         if (response.redirected) return location.assign('../login.php');
         const result = await response.json();
         if (result.ok) return location.replace('products.php');
         error.textContent = result.msg;
         error.hidden = false;
-        if (password && response.status === 403) password.focus();
       } catch {
         error.textContent = 'Connection interrupted. Refresh the product list before retrying.';
         error.hidden = false;

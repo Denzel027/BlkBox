@@ -9,5 +9,9 @@ $rows = q('SELECT * FROM public.fn_admin_find_orders(CAST(:s AS text), CAST(:q A
 header('Content-Type: text/csv; charset=utf-8');
 header('Content-Disposition: attachment; filename="blkbox-orders-' . date('Y-m-d') . '.csv"');
 $out = fopen('php://output', 'w');
-fputcsv($out, ['Order ID', 'Customer', 'Order date', 'Status', 'Total']);
-foreach ($rows as $r) { $v = array_values($r); fputcsv($out, ['#' . $v[0], 'Customer #' . $v[1], $v[2], $v[3], $v[4]]); }
+fputcsv($out, ['Order ID', 'Customer', 'Order date (Pacific time)', 'Status', 'Total']);
+$zone = new DateTimeZone(SHOP_TIMEZONE);
+foreach ($rows as $row) {
+    $date = (new DateTimeImmutable($row['order_date']))->setTimezone($zone);
+    fputcsv($out, ['#' . $row['order_id'], 'Customer #' . $row['customer_id'], $date->format('Y-m-d H:i:s T'), $row['status'], $row['total']]);
+}

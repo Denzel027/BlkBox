@@ -43,7 +43,7 @@ include 'shared/header.php';
           <div class="d-flex flex-wrap gap-2 align-items-start justify-content-between">
             <div>
               <h2 class="h5 mb-1">Order #<?= $id ?></h2>
-              <small><?= h(order_date($order['order_date'])) ?> PHT</small>
+              <small><?= h(order_date($order['order_date'])) ?></small>
             </div>
             <span class="badge rounded-pill px-3 py-2 <?= $payable ? 'text-bg-warning' : ($status === 'Delivered' ? 'text-bg-success' : 'text-bg-secondary') ?>"><?= h($step) ?></span>
           </div>

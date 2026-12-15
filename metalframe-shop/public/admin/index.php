@@ -19,11 +19,27 @@ for ($date = $start; $date <= $end; $date = $date->modify('+1 day')) {
     $sale = $byDate[$date->format('Y-m-d')] ?? [];
     $days[] = ['date' => $date->format('M j'), 'amount' => (float)($sale['revenue'] ?? 0), 'orders' => (int)($sale['orders_count'] ?? 0)];
 }
+$totalRevenue = array_sum(array_column($days, 'amount'));
+$mode = ($_GET['mode'] ?? '') === 'daily' ? 'daily' : 'cumulative';
+if ($mode === 'cumulative') {
+    $amount = $delivered = 0;
+    foreach ($days as $i => $day) {
+        $days[$i]['amount'] = $amount += $day['amount'];
+        $days[$i]['orders'] = $delivered += $day['orders'];
+    }
+}
+$reportLink = fn($period, $view) => '?' . http_build_query(['range' => $period, 'mode' => $view, 'end' => $end->format('Y-m-d')]);
 $last = count($days) - 1;
-$max = max(array_column($days, 'amount')) ?: 1;
+$peak = max(array_column($days, 'amount'));
+$unit = 10 ** floor(log10($peak ?: 1));
+$max = ceil(($peak ?: 1) / $unit) * $unit;
+$scale = $max >= 1000000 ? 1000000 : ($max >= 1000 ? 1000 : 1);
+$suffix = [1 => '', 1000 => 'K', 1000000 => 'M'][$scale];
+$ticks = $last < 5 ? range(0, $last) : [0, (int)round($last / 2), $last];
+if ($last >= 8) $ticks = [0, (int)round($last / 4), (int)round($last / 2), (int)round(3 * $last / 4), $last];
 $points = [];
 foreach ($days as $i => $day) {
-    $points[] = ($last ? round(400 * $i / $last, 2) : 200) . ' ' . round(96 - 86 * $day['amount'] / $max, 2);
+    $points[] = ($last ? round(400 * $i / $last, 2) : 200) . ' ' . round(100 - 100 * $day['amount'] / $max, 3);
 }
 $line = 'M' . implode(' L', $points);
 $lastDay = $days[$last];
@@ -33,50 +49,76 @@ foreach (q('SELECT * FROM public.fn_admin_find_orders(NULL::text, NULL::text, 4,
 
 admin_head('overview');
 ?>
-    <div class="ov row gx-4">
-      <div class="col-lg-5 mb-4 mb-lg-0"><section class="rev">
-        <h2>Delivered revenue</h2>
-        <nav class="chart-periods" aria-label="Revenue period">
-          <?php foreach ($ranges as $key => $label): ?>
-            <a href="?<?= h(http_build_query(['range' => $key, 'end' => $end->format('Y-m-d')])) ?>"
-               aria-label="<?= h($label) ?>" <?= (string)$key === $range ? 'aria-current="true"' : '' ?>>
-              <?= $key === 'month' ? 'Month to date' : $key . 'D' ?>
-            </a>
+    <nav class="tiles6 row row-cols-2 row-cols-sm-3 row-cols-xl-6 g-2 mt-3" aria-label="All-time orders by status">
+      <?php foreach (['Total orders', 'Pending', 'Processing', 'Shipped', 'Delivered', 'Cancelled'] as $status):
+        $all = $status === 'Total orders'; ?>
+        <div class="col">
+          <a class="metric <?= strtolower(explode(' ', $status)[0]) ?>" href="orders.php<?= $all ? '' : '?status=' . $status ?>">
+            <span><?= $status ?></span>
+            <strong><?= number_format($all ? array_sum($counts) : ($counts[$status] ?? 0)) ?></strong>
+          </a>
+        </div>
+      <?php endforeach; ?>
+    </nav>
+    <section class="rev mt-3" aria-labelledby="revenueTitle">
+      <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
+        <div>
+          <h2 id="revenueTitle">Delivered revenue</h2>
+          <p class="big fs-2"><?= h(money($totalRevenue)) ?></p>
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <nav class="chart-periods" aria-label="Revenue period">
+            <?php foreach ($ranges as $key => $label): ?>
+              <a href="<?= h($reportLink($key, $mode)) ?>" aria-label="<?= h($label) ?>" <?= (string)$key === $range ? 'aria-current="true"' : '' ?>><?= $key === 'month' ? 'Month to date' : $key . 'D' ?></a>
+            <?php endforeach; ?>
+          </nav>
+          <form method="get" class="chart-date">
+            <input type="hidden" name="range" value="<?= h($range) ?>">
+            <input type="hidden" name="mode" value="<?= $mode ?>">
+            <label for="reportEnd">Ending</label>
+            <input id="reportEnd" type="date" name="end" min="1900-01-01" max="<?= $today->format('Y-m-d') ?>" value="<?= $end->format('Y-m-d') ?>" required>
+            <button type="submit" class="bx prim">Apply</button>
+          </form>
+        </div>
+      </div>
+      <div class="report-meta d-flex flex-wrap gap-2 align-items-center justify-content-between">
+        <span><?= $start->format('M j, Y') ?> – <?= $end->format('M j, Y') ?> · Pacific time</span>
+        <nav class="chart-periods" aria-label="Revenue view">
+          <?php foreach (['cumulative', 'daily'] as $view): ?>
+            <a href="<?= h($reportLink($range, $view)) ?>" <?= $view === $mode ? 'aria-current="true"' : '' ?>><?= ucfirst($view) ?></a>
           <?php endforeach; ?>
         </nav>
-        <form method="get" class="chart-date">
-          <input type="hidden" name="range" value="<?= h($range) ?>">
-          <label for="reportEnd">Ending</label>
-          <input id="reportEnd" type="date" name="end" min="1900-01-01" max="<?= $today->format('Y-m-d') ?>" value="<?= $end->format('Y-m-d') ?>" required>
-          <button type="submit" class="bx prim">Apply</button>
-        </form>
-        <p class="big fs-2"><?= h(money(array_sum(array_column($days, 'amount')))) ?></p>
-        <p class="small"><?= $start->format('M j, Y') ?> – <?= $end->format('M j, Y') ?> · Manila time</p>
-        <?php if (!$sales): ?><p class="small">No deliveries during this period.</p><?php endif; ?>
-        <svg id="revenueChart" class="chart" viewBox="0 0 400 100" preserveAspectRatio="none" role="img" aria-label="Daily delivered revenue" data-days="<?= h(json_encode($days)) ?>">
+      </div>
+      <?php if (!$sales): ?><p class="small">No deliveries during this period.</p><?php endif; ?>
+      <div class="plot">
+        <?php foreach ([0, 0.5, 1] as $fraction): ?>
+          <div class="axis-rule" style="top:<?= (1 - $fraction) * 100 ?>%"><span><?= $fraction ? money($max * $fraction / $scale) . $suffix : '$0' ?></span></div>
+        <?php endforeach; ?>
+        <svg id="revenueChart" class="chart" viewBox="0 0 400 100" preserveAspectRatio="none" role="img" aria-label="<?= ucfirst($mode) ?> delivered revenue" data-days="<?= h(json_encode($days)) ?>">
+          <defs>
+            <linearGradient id="salesFill" x1="0" y1="0" x2="0" y2="1">
+              <stop stop-color="currentColor" stop-opacity=".26"/>
+              <stop offset="1" stop-color="currentColor" stop-opacity=".025"/>
+            </linearGradient>
+          </defs>
           <?php if ($last): ?>
-            <path class="area" d="<?= $line ?> L400 100 L0 100 Z"/><path class="line" d="<?= $line ?>"/>
+            <path fill="url(#salesFill)" d="<?= $line ?> L400 100 L0 100 Z"/><path class="line" d="<?= $line ?>"/>
           <?php else: ?>
-            <circle cx="200" cy="<?= 96 - 86 * $lastDay['amount'] / $max ?>" r="4" fill="var(--stroke)"/>
+            <path class="line" d="M194 <?= 100 - 100 * $lastDay['amount'] / $max ?> h12"/>
           <?php endif; ?>
           <line class="chart-marker" x1="<?= $last ? 400 : 200 ?>" x2="<?= $last ? 400 : 200 ?>" y1="0" y2="100"/>
         </svg>
         <?php if ($last): ?>
-          <div class="xs"><span><?= $days[0]['date'] ?></span><?php if ($last > 1): ?><span><?= $days[intdiv($last, 2)]['date'] ?></span><?php endif; ?><span><?= $lastDay['date'] ?></span></div>
-          <input type="range" class="form-range mt-1" id="revenueDay" min="0" max="<?= $last ?>" value="<?= $last ?>" aria-label="Inspect daily revenue">
+          <input type="range" id="revenueDay" min="0" max="<?= $last ?>" value="<?= $last ?>" aria-label="Inspect <?= $mode ?> revenue">
         <?php endif; ?>
-        <output id="dailySales"><?= $lastDay['date'] ?> · <?= money($lastDay['amount']) ?> · <?= number_format($lastDay['orders']) ?> delivered</output>
-      </section></div>
-      <div class="col-lg-7"><section>
-        <h2>Order summary</h2>
-        <div class="tiles6 row row-cols-2 row-cols-sm-3 g-2">
-          <div class="col"><div class="tile h-100 tot"><b><?= number_format(array_sum($counts)) ?></b><span>Total orders</span></div></div>
-          <?php foreach (['Pending', 'Processing', 'Shipped', 'Delivered', 'Cancelled'] as $s): ?>
-            <div class="col"><div class="tile h-100 <?= tone($s) ?>"><b><?= number_format($counts[$s] ?? 0) ?></b><span><?= $s ?></span></div></div>
-          <?php endforeach; ?>
-        </div>
-      </section></div>
-    </div>
+      </div>
+      <div class="xs">
+        <?php foreach ($ticks as $tick): ?>
+          <span style="left:<?= $last ? round(100 * $tick / $last, 2) : 50 ?>%"><?= $days[$tick]['date'] ?></span>
+        <?php endforeach; ?>
+      </div>
+      <output id="dailySales"><?= $lastDay['date'] ?> · <?= money($lastDay['amount']) ?> · <?= number_format($lastDay['orders']) ?> delivered</output>
+    </section>
     <div class="sec-head flex-wrap gap-2"><h2>Recent orders</h2><a class="bx" href="orders.php">View all orders</a></div>
     <?php order_table($orders); ?>
 <?php admin_foot();

@@ -18,7 +18,7 @@ $lines = customer_transaction(function (PDO $db) use ($pay) {
       <span>PayPal Sandbox · Simulated payment</span>
     </div>
     <div class="text-break">
-      <strong><?= h(order_date($receipt['paid_at'])) ?> PHT</strong><br>
+      <strong><?= h(order_date($receipt['paid_at'])) ?></strong><br>
       Capture ID <?= h($receipt['capture_id']) ?>
     </div>
   </div>
